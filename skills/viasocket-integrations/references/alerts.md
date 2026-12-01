@@ -8,7 +8,7 @@ https address of the product's own:
 
 | alert | when it is sent | the product learns |
 | --- | --- | --- |
-| a user's connection expired | once, when a run needs the connection and its token can no longer be refreshed | which user (`user_id`), which app, and the `auth_id` to reconnect |
+| a user's connection expired | once, when a run needs the connection and its token can no longer be refreshed | which connection (the `auth_id` the product stored with its user) and which app |
 | a flow failed | about every 15 minutes, one POST per project listing the flows that failed since the last one (no POST when none failed) | which flows (`script_id`), with links to their failed runs |
 
 No alert is stored, queued or retried on viaSocket's side: each is sent once, and the product keeps its own record
@@ -52,7 +52,7 @@ endpoint tells them apart by `event` (an expired connection) or `eventId` (a fai
 {
   "event": "connection_expired",
   "project_id": "<the embed project>",
-  "user_id": "<the unique_identifier the product put in that user's embed token>",
+  "user_id": "<an id for the user: not confirmed on a real alert to be the product's own id, so find the user by auth_id>",
   "auth_id": "<the connection: connect({ authId }) reconnects it in place>",
   "service_id": "<the app>",
   "service_name": "Google Sheets",
@@ -66,7 +66,7 @@ log) and `x-viasocket-signature`: `sha256=` followed by the hex HMAC-SHA256 of t
 `VIASOCKET_EMBED_SECRET` (the project's secret; the setup command creates it, and without one the header is not
 sent). Refuse a POST whose signature is missing or does not match, with a 401.
 
-What the product does: find the user by `user_id` (its own id, so no lookup table) and ask them to reconnect. Their
+What the product does: find the user by the `auth_id`, which it stored with that user at Connect, and ask them to reconnect. Their
 reconnect is the product's Connect button with `authId`
 (connect.md), which keeps every flow built on that connection.
 
@@ -91,8 +91,9 @@ reconnect is the product's Connect button with `authId`
 One POST per project per report, with every flow that failed since the last one; a flow that failed several times
 has one entry with several `logUrls`. No signature header, and no user id: the product knows which user a flow
 belongs to from the `script_id` it kept when the flow was made
-(https://viasocket.com/docs/automations.md), or from `listFlows(userId)`
-(manage.md). The links open viaSocket's dashboard, for the product's team, not its
+(https://viasocket.com/docs/automations.md) or when a user published it in the ready screens (the `published`
+event's `id`, https://viasocket.com/docs/embed.md), or from `listFlows(userId)`
+(manage.md). So save each flow's id with its user when it is made. The links open viaSocket's dashboard, for the product's team, not its
 users. A `script_id` is a credential: keep it on the server, never in what the product shows a user.
 
 What the product does: tell the user their automation failed (or its own team). Why it failed is in that flow's run

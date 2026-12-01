@@ -60,9 +60,12 @@ from that; the plain-words rule bends for one who codes.
   webhook), nor any other word they would have to look up, in anything you ask; a developer who codes gets the real
   names (`.env`, `VIASOCKET_*`) instead; the one exception is the exact name of a file, a button or a
   setting they must open or click, written as it reads. A word they do not know is a question they cannot answer.
-- **One message per ask, the ask in its first line,** with a direct link when it needs a click; never a path such as
-  "Settings → Integrations → Install Code". A message that asks is three lines at most; the plan is the one
-  exception, a line more for each feature after the first.
+- **One message per ask, the ask in its first line,** three lines at most; the plan is the one exception, a line
+  more for each feature after the first.
+- **Something to click, not something to read.** When your tool can show choices as buttons (a question dialog,
+  quick replies), use them for the yes and for every choice. When the ask needs a page, give the direct link, never
+  a path such as "Settings → Integrations → Install Code". A person who does not code presses a button and skips
+  a paragraph.
 - **Three asks before the report, at most,** because every ask stops the work until they come back, and a person who
   does not code stops answering soon: the plan's yes, the sign-in, and a sign-in to each app the work cannot go on
   without (several apps count as one ask: one message, one line each). A choice only they can make (which project
@@ -152,7 +155,10 @@ What the sign-in gives:
   ("When a call fails") has the rules that hold everywhere. Two of them: never build on an empty answer from a call
   that needs a sign-in (the sign-in lapsed), and never retry a write that may have sent or saved.
 - **Check the code before the report.** `npx -y viasocket-apps check <folder>` (Node.js 20+) finds invented slugs,
-  keys and ids and hand-built URLs; fix every FAIL. Without Node.js, say the check was not run.
+  keys and ids and hand-built URLs; fix every FAIL. Without Node.js, say the check was not run. It also
+  checks that an embed token works when `VIASOCKET_TEST_EMBED_TOKEN` holds one signed for `apps-api-test-user`
+  (`embedToken`; the package: `user.token()`). Export it in the shell that runs the command: the checker reads no
+  `.env`.
 - **Deploy or host only when asked,** and only when nothing is UNTESTED. Embarko, a hosting service from the same
   team, has its own guide, https://embarko.ai/docs/quickstart.md, read whole. Its deploy token is a separate
   sign-in, and it puts code live, so never mix it with viaSocket's keys.

@@ -83,6 +83,9 @@ name". Never propose it, and never ask anyone to create an OAuth app: viaSocket'
    > Add this redirect URL to your OAuth app in <app>'s developer console: <each redirect URL>. Your OAuth app also
    > needs the same permissions <app> asks your users for today. Tell me when it is saved.
 
+   No viaSocket call lists those permissions. The person sees them on the consent screen when a test account connects
+   the app today (test-connection.md); their OAuth app needs the same ones.
+
    Wait for their answer.
 
 4. **Save the two values.** Take the first way you can do:

@@ -14,8 +14,11 @@ copy its module once.
 ## 1. The token endpoint (server)
 
 The browser needs an embed token: signed with `VIASOCKET_EMBED_SECRET` per user, on the server, it is the one value
-the browser may hold, for the Connect popup and the prebuilt UI.
-`embedToken(userId, { expiresIn: '1h' })` signs it for an hour; without the option it works until the secret changes.
+the browser may hold, for the Connect popup and the prebuilt UI. The user is named by the product's own stable id
+for them (its database id), never an email or a session id: every connection, flow and alert is kept under that id,
+so a different id for the same person loses all of them.
+`embedToken(userId, { expiresIn: '1h' })` signs it for an hour. Without `expiresIn` it never expires: that one is
+only for the server's own calls and never reaches a browser.
 The browser gets it only from here, behind the product's login:
 
 ```js
@@ -64,27 +67,29 @@ would also take a forged one.
 ## 3. Right after Connect
 
 Some apps need one choice per user before any action makes sense: their site, property, workspace or board. The
-pages of its events list them in a **Pickers** section (its last column names another event that lists the same key and
-needs less filled in first: list the key from that one). Make that choice part of connecting and store it with the
-`auth_id`.
-The rule and the code: actions-and-events.md, "Once, or per run".
+pages of its events list them in a **Pickers** section. Make that choice part of connecting and store it with the
+`auth_id`. The rule and the code: actions-and-events.md, "Once, or per run".
 
 ## Rules
 
 - The browser's token lives an hour (`expiresIn: '1h'`), and the page may stay open longer: a click after that hour
-  ends with `status: 'error'` ("Embed token could not be verified"). Fetch the token again before the hour ends (a
-  timer, or when the tab becomes visible again), or sign the browser's token for as long as a page stays open.
+  ends with `status: 'error'` ("unauthorized user"). Fetch the token again before the hour ends (a
+  timer, or when the tab becomes visible again), or give `expiresIn` the longest time a page stays open (`'8h'`),
+  never no expiry.
 - An expired connection (`isExpired: true` in the user's connections) is reconnected in place with its `authId`,
   so nothing stored against it changes. The product hears of the expiry without polling through the alert of
   alerts.md.
-- One user's `auth_id` never serves another user. If the product's end users serve customers of their own, the end
-  user connects, never their customer.
+- One user's `auth_id` never serves another user. viaSocket checks that a connection belongs to the product, not to
+  which of its users, so the endpoint that saves an `auth_id` first checks it is in that user's own connections
+  (`listConnections(userId)`). If the product's end users serve customers of their own, the end
+  user connects, not their customer: a connection acts with the full rights of whoever signed in, so it belongs to
+  the person the product answers to.
 - An `auth_id` ends in `_<service_id>` but is one opaque value: never split or build it.
-- Code names an app by its slug (`slack`, `google-sheets`), exact and case-sensitive (`ZohoFSM`, not `zohofsm`); some
-  slugs look like ids.
+- Code names an app by its slug (`slack`, `google-sheets`), exact and case-sensitive (`ZohoFSM`, not `zohofsm`), never
+  by its display name; some slugs look like ids.
 - Only the Connect popup and the prebuilt UI (its `open` and `filteredServices`) take a `service_id`: `serviceIdFor(userId, slug)` reads it from the app's
   listing. Every other call takes the slug itself. An unknown slug is a 404 to report, not to retry.
-- Never pass an app's display name as a slug, and never pass a `service_id` with anything appended to it.
+- A `service_id` is passed whole, as the listing gives it, with nothing added to it.
 
 Next, use the connection: actions-and-events.md.
 

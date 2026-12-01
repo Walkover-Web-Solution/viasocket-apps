@@ -35,7 +35,7 @@ When they click Allow, it:
 
 - writes `VIASOCKET_ORG_ID`, `VIASOCKET_PROJECT_ID`, `VIASOCKET_EMBED_SECRET` and `VIASOCKET_AGENT_TOKEN` (the
   developer's own token) into `.env`. The deployed server needs the first three. It needs the agent token too only
-  when it makes the token's calls at run time (Run Action, creating or changing the product's own flows); calling a
+  when it makes the token's calls at run time (the product's own automations of my-automations.md: its Run Action, or creating or changing its own flows; the Apps API's `runAction` for users needs no token); calling a
   saved flow by its URL needs none. When the work needs only the token (a plug, the product's own automation, its MCP
   server), run this same command: the project it creates is empty and left unused. `.env` goes in `.gitignore` before any commit; the command warns when it is
   not;
