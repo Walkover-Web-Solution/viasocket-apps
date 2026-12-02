@@ -162,6 +162,7 @@ const serviceId = await user.serviceIdFor('google-sheets')
 // The app is named by its slug and each action or trigger by its key, as the app's page lists them
 // (https://viasocket.com/docs/google-sheets.md) and as listActions returns them. Pin
 // the version your code fills the inputData for; a newer version may change the fields.
+// The keys and versions in this README are the ones that page listed when it was written.
 const { actions } = await user.listActions('google-sheets') // [{ key, name, type, version, versions, … }]
 
 // 2. After the popup posts back an auth_id: enable the app, once, to run actions. A paused app is
@@ -169,7 +170,7 @@ const { actions } = await user.listActions('google-sheets') // [{ key, name, typ
 const scriptId = (await user.findEnabled('google-sheets')) ?? (await user.enable('google-sheets', authId)).scriptId
 
 // 3. Fill a dropdown with the user's real data. `search` is what they typed; `paginate` gets the next page.
-const { options, hasMore, paginate } = await user.listOptions('google-sheets', 'Add_Row', {
+const { options, hasMore, paginate } = await user.listOptions('google-sheets', 'Add_New_Row_to_Sheet', {
   fieldKey: 'spreadsheet_Id',
   authId,
   existingFields: {},
@@ -179,15 +180,21 @@ const { options, hasMore, paginate } = await user.listOptions('google-sheets', '
 // 4. Run an action. No token — the script_id is the credential.
 const result = await viasocket.runAction(
   scriptId,
-  'Add_Row',
-  { spreadsheet_Id: options[0].value, grid_Id: '0', column_key: true },
-  { version: 'v12' }
+  'Add_New_Row_to_Sheet',
+  {
+    spreadsheet_Id: options[0].value,
+    grid_Id: '0',
+    column_key: true, // columns are named by row 1
+    column_selected: ['Name', 'Email'],
+    column_name: { Name: 'Ada', Email: 'ada@example.com' }
+  },
+  { version: 'v73' }
 )
 
 // 5. Or subscribe to an event. Needs only the connection, not enable(). `code` is a handler we
 //    run on our servers when the event fires — see "Events" below. Save the scriptId it returns
 //    together with the inputData and handler you sent: the flows list never returns those.
-const subscription = await user.subscribe('slack', 'New_Message', {
+const subscription = await user.subscribe('slack', 'New_Message_in_Channels', {
   authId,
   inputData: { channel_id: ['C08SXCV3J85'] },
   code: handler,
@@ -568,7 +575,7 @@ The screens, the callback and the setup are in
 | `user.enable(app, authId)` | Turn a connection into a `scriptId` for running the app's actions. Once per connection. `app` is the slug (a `service_id` still works, but that flow then takes only version ids). |
 | `user.findEnabled(app)` | The `scriptId` if this app is already enabled, else `null`. Call before `enable`. |
 | `user.listOptions(app, action, { fieldKey, authId, existingFields, search, paginate, version })` | The values a field accepts, as `{ options, paginate, hasMore, message }`: send `paginate` back for the next page, `search` for what the user typed. The id-based form `listOptions(actionVersionId, params)` still works; it cannot search or page. |
-| `viasocket.runAction(scriptId, action, inputData, { version, customCode })` | Run one action by its key (`'Send_Email'`), optionally pinned to a version (`'v55'`). Returns the app's own response; a failure throws with the app's message and its status in `error.body.errorMsg`. An `action_version_id` is still taken in place of the key. |
+| `viasocket.runAction(scriptId, action, inputData, { version, customCode })` | Run one action by its key (`'Send_Email'`), optionally pinned to a version (`'v57'`). Returns the app's own response; a failure throws with the app's message and its status in `error.body.errorMsg`. An `action_version_id` is still taken in place of the key. |
 | `viasocket.runCode(scriptId, code, inputData, { action, version })` | Run your own JavaScript with the user's connection: `context.inputData`, `context.authData`, `axios` and `fetch` with the credentials attached. Name an `action` to get its helper functions in scope. |
 | `viasocket.catalog.search(key)` | The best 30 apps for what the user typed, as `{ serviceId, name, iconUrl, description }`. No token. |
 | `viasocket.catalog.list({ limit, offset, category })` | Every app, most used first, 200 a page; an empty page ends it. Drop apps whose `versions()` is `null` or empty. No token. |
@@ -601,7 +608,7 @@ The screens, the callback and the setup are in
 | `signEmbedToken({ orgId, projectId, uniqueIdentifier, secret, memorySpaces })` | The signing step on its own, if you want it without a client. |
 
 **Upgrading to 0.17:** apps are named by slug and actions by key, so no ids are copied into code:
-`user.enable('gmail', authId)`, `viasocket.runAction(scriptId, 'Send_Email', input, { version: 'v55' })`,
+`user.enable('gmail', authId)`, `viasocket.runAction(scriptId, 'Send_Email', input, { version: 'v57' })`,
 `user.listOptions('gmail', 'Send_Email', { …, search, paginate })`, `user.subscribe('gmail', 'New_Email_Arrives', …)`.
 Every id-based call still works as it did. An app enabled with a `service_id` before 0.17 has a flow that
 takes only `action_version_id`s: pass the version id to `runAction` for it, or enable the app again by its slug.
@@ -631,8 +638,8 @@ const handler = `
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       action: "Send_Message",
-      version: "v107",
-      // Slack Send Message v107's inputData; the keys of event come from a real sampleEvent
+      version: "v110",
+      // Slack Send Message v110's inputData; the keys of event come from a real sampleEvent
       inputData: {
         destination: { messageto: "channel", channel_id: ["${channelPickedAtSetup}"] },
         markdown_content: "New mail from " + event.from + ": " + event.subject
