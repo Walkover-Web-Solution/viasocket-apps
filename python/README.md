@@ -190,15 +190,20 @@ if not script_id:
     script_id = viasocket.enable("user_123", "slack", auth_id="auth8f3a9c2d")["script_id"]
 
 # Run an action by key; pin a version when your code fills the input.
-viasocket.run_action(script_id, "Send_Message", {"text": "hi", "channel": "C1"}, version="v3")
+viasocket.run_action(
+    script_id,
+    "Send_Message",
+    {"destination": {"messageto": "channel", "channel_id": ["C1"]}, "markdown_content": "hi"},
+    version="v110",
+)
 
 # The values a field accepts, with search and paging.
-page = viasocket.field_options("user_123", "slack", "Send_Message", "channel", "auth8f3a9c2d", search="gen")
+page = viasocket.field_options("user_123", "slack", "Send_Message", "destination.channel_id", "auth8f3a9c2d", search="gen")
 while page["has_more"]:
-    page = viasocket.field_options("user_123", "slack", "Send_Message", "channel", "auth8f3a9c2d", search="gen", paginate=page["paginate"])
+    page = viasocket.field_options("user_123", "slack", "Send_Message", "destination.channel_id", "auth8f3a9c2d", search="gen", paginate=page["paginate"])
 
 # Your webhook (or `code=` JavaScript) on every event of a trigger.
-viasocket.subscribe("user_123", "slack", "New_Message", auth_id="auth8f3a9c2d", webhook="https://example.com/hooks/slack")
+viasocket.subscribe("user_123", "slack", "New_Message_in_Channels", auth_id="auth8f3a9c2d", webhook="https://example.com/hooks/slack")
 
 # An automation of the user's own, for an action known before it runs (an action whose "pauses" is set always
 # goes here): the product posts {"orders": [...]} to its URL and it runs once per order.
