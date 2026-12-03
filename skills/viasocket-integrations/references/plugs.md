@@ -55,16 +55,17 @@ With the token instead, make the same calls yourself:
 - **Which endpoint, URL, filter and body:** the API reference the MCP reads is public. Start at
   `https://app.docstar.io/p/llms.txt?collectionId=eInXd9-ETenX` (the modules), open one module's `llms.txt`, then the
   endpoint's `.openapi.yml` for its method, URL, params, body and sample responses. Fetch raw.
-- **Metadata:** the guide's metadata steps apply unchanged without the MCP: every create and update writes its
-  `aiLogs` entry (`CREATED_BY_SKILL` / `UPDATED_BY_SKILL`, never a model name) with `"via": "token"`. Skip it and the
-  plug is counted as built by a person.
+- **Writes** go through the agent API the guides name
+  (`https://viasocket.com/docs/plugs/knowledge-base/dh-agent-api.md`), with `x-dh-agent-via: token` in place of the
+  guide's `mcp`. It writes the `aiLogs` entries itself; a plug-row MERGE the guide makes carries its own entry with
+  `"via": "token"`.
 - **The MCP's dedicated tools map to:**
 
   | tool | without the MCP |
   | --- | --- |
   | `get_org_details_by_token` | `GET https://flow-api.viasocket.com/oauth/v1/me` with the header → `data.user` and `data.org` (its `id`); `401` = sign in again |
   | `list_plugins` | `GET /developers/<ORG_ID>/get/plugins?filter=getAllPlugins&identifier=<ORG_ID>` → `data[]`, `rowid` is the plug id |
-  | `list_auth_versions`, `list_actions_and_triggers`, `list_action_versions`, `get_plugin_analytics` | the Authentication, Actions and Triggers, Action Versions and Analytics modules of the reference |
+  | `list_auth_versions`, `list_actions_and_triggers`, `list_action_versions` | the Plugs module of the reference |
   | `report_feedback` | `POST https://flow.sokt.io/func/scriVmoUHhmc`, no auth header, the body feedback.md gives, with `orgId` as that page says; answers `requestId` |
   | `report_published` | `POST https://flow.sokt.io/func/scriIJ3BvlIh` with the header and `{ pluginId, published, app?, actionIds?, note? }`, once after a publish on their own plug |
 

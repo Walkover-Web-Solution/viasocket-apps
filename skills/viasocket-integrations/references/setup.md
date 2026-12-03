@@ -68,10 +68,11 @@ the setup command creates.
 The connector carries their sign-in, so it finds the two ids itself; only the secret needs them.
 
 1. `get_org_details_by_token` answers `data.org.id`: that is `VIASOCKET_ORG_ID`.
-2. `list_embed_projects` with that `orgId` and `type: "embed"` answers `data.projects[]`; leave out those with
+2. `call_any_read_api_of_viasocket` on `https://flow-api.viasocket.com/orgs/<orgId>/projects` with `type: "embed"`
+   (the List Embed Projects endpoint) answers `data.projects[]`; leave out those with
    `status` `0` (deleted). One project left: its `id` is `VIASOCKET_PROJECT_ID`. Several: ask which one is this
-   product's. None: create one as the tool's own description says (the Create Embed Project endpoint, through
-   `call_any_api_of_viasocket`), after their yes; one embed per product.
+   product's. None: create one with the Create Embed Project endpoint (`call_any_api_of_viasocket`), after their yes;
+   one embed per product.
 3. The secret is never read through the connector. Ask once, then wait:
 
 > Open https://flow.viasocket.com/embed-keys?project=<project id>, sign in if it asks, click **Copy**, and paste it
