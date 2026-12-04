@@ -136,6 +136,33 @@ test('subscribe sends webhook, maps hookUrl out of inputData, and insists on web
   await assert.rejects(() => user.subscribe('t', { authId: 'a', inputData: {}, webhook: 'w', code: 'c' }), /exactly one/)
 })
 
+test('updateSubscription sends only what changes, auth_id named as the API takes it, at most one of code or webhook', async () => {
+  const { user, calls } = client([
+    ok({
+      script_id: 'scrijuDbsudA',
+      title: 'rowempdbsh48',
+      auth_id: 'authNew_rowqm5xi2',
+      inputData: { hookUrl: 'https://flow.sokt.io/func/scrijuDbsudA', sheet_id: '1' },
+      meta: {}
+    })
+  ])
+  const result = await user.updateSubscription('scrijuDbsudA', {
+    authId: 'authNew_rowqm5xi2',
+    inputData: { sheet_id: '1' },
+    webhook: 'https://your-app.com/hook2'
+  })
+  assert.equal(calls[0].method, 'PUT')
+  assert.equal(calls[0].url, 'https://flow-api.viasocket.com/embed/update-subscribed-event/scrijuDbsudA')
+  assert.deepEqual(JSON.parse(calls[0].body), {
+    auth_id: 'authNew_rowqm5xi2',
+    inputData: { sheet_id: '1' },
+    webhook: 'https://your-app.com/hook2'
+  })
+  assert.equal(result.authId, 'authNew_rowqm5xi2')
+
+  await assert.rejects(() => user.updateSubscription('s', { code: 'c', webhook: 'w' }), /at most one of `code` or `webhook`/)
+})
+
 test('findEnabled matches on service_id and active status, and reads the project route', async () => {
   const flows = {
     flows: [

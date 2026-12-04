@@ -175,9 +175,16 @@ export interface SubscribeResult {
   meta: Record<string, unknown>
 }
 
+/** Only what you send changes. At most one of `code` or `webhook`. */
 export interface UpdateSubscriptionParams {
+  /** Move the subscription to another connection of the same app. */
+  authId?: string
+  /** The event's new configuration. Same rules as `SubscribeParams.inputData`. */
+  inputData?: Record<string, unknown>
   /** A new script to run per event. Same rules as `SubscribeParams.code`. */
   code?: string
+  /** A new URL to POST each event to. Same rules as `SubscribeParams.webhook`. */
+  webhook?: string
   meta?: Record<string, unknown>
 }
 
@@ -589,8 +596,8 @@ export interface MemoryToken {
 
 /** One connected app of a user, as `GET /embed/authentications` answers it (`user.listConnections()`). */
 export interface Connection {
-  /** The `auth_id`: what `enable`, `subscribe`, `listOptions` and `connect({ authId })` take. There is no `id` key. */
-  identifier: string
+  /** The `auth_id`: what `enable`, `subscribe`, `listOptions` and `connect({ authId })` take. The API renames the stored `identifier` to `id`, so there is no `identifier` key. */
+  id: string
   service_id: string
   service_name: string
   connection_label: string

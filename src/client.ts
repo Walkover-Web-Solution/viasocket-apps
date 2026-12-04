@@ -700,13 +700,22 @@ export class UserScope {
 
   /** Changes a live subscription in place. The script_id does not change. */
   async updateSubscription(subscriptionScriptId: string, params: UpdateSubscriptionParams): Promise<SubscribeResult> {
+    if (params?.code && params?.webhook) {
+      throw new ViaSocketError('updateSubscription: pass at most one of `code` or `webhook`', { status: null })
+    }
+    const body: Record<string, unknown> = {}
+    if (params?.authId) body.auth_id = params.authId
+    if (params?.inputData) body.inputData = params.inputData
+    if (params?.code) body.code = params.code
+    if (params?.webhook) body.webhook = params.webhook
+    if (params?.meta) body.meta = params.meta
     const { data } = await this.call<{
       script_id: string
       title: string
       auth_id: string
       inputData: Record<string, unknown> & { hookUrl?: string }
       meta: Record<string, unknown>
-    }>('PUT', `/embed/update-subscribed-event/${required('subscriptionScriptId', subscriptionScriptId)}`, params ?? {})
+    }>('PUT', `/embed/update-subscribed-event/${required('subscriptionScriptId', subscriptionScriptId)}`, body)
     return {
       scriptId: data.script_id,
       hookUrl: data.inputData?.hookUrl ?? '',
@@ -1061,8 +1070,8 @@ export class UserScope {
   }
 
   /**
-   * Every app this user has connected, as the API sends each entry: `identifier` is the `auth_id`
-   * (there is no `id` key), with the app's `service_id` and `service_name`, the `connection_label`
+   * Every app this user has connected, as the API sends each entry: `id` is the `auth_id`
+   * (there is no `identifier` key), with the app's `service_id` and `service_name`, the `connection_label`
    * and `isExpired`. Nothing is mapped or dropped.
    */
   async listConnections(): Promise<Connection[]> {
