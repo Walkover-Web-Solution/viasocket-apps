@@ -3,8 +3,7 @@
 /**
  * viasocket-check.mjs — checks a viaSocket integration's code for what reading it cannot show.
  *
- *   curl -fsSL https://flow.viasocket.com/viasocket-check.mjs -o viasocket-check.mjs
- *   node viasocket-check.mjs [folder or file ...]      defaults to the current folder
+ *   npx -y viasocket-apps check [folder or file ...]      defaults to the current folder
  *
  * It finds every viaSocket slug, key, id and URL the code hard-codes and checks each against viaSocket:
  *   - a slug handed to an app call (enableApp, listActions, listOptions, user.enable, …) names a real app
@@ -218,7 +217,7 @@ async function* walk(target) {
 
 const scannable = (file) => {
   const name = basename(file)
-  // viaSocket's own scripts, downloaded into the product's folder as the skill says
+  // viaSocket's own scripts, when a copy of one sits in the product's folder
   if (name.startsWith('.env') || name === 'viasocket-check.mjs' || name === 'viasocket-login.mjs') return false
   return EXTENSIONS.has(extname(name))
 }
@@ -226,7 +225,7 @@ const scannable = (file) => {
 if (process.argv.slice(2).some((arg) => arg === '-h' || arg === '--help')) {
   console.log(
     [
-      'usage: node viasocket-check.mjs [folder or file ...]        (or: npx -y viasocket-apps check [folder or file ...])',
+      'usage: npx -y viasocket-apps check [folder or file ...]',
       '',
       "  Checks the code's viaSocket slugs, keys, ids and URLs against the live catalog, and that the embed secret is",
       '  not a literal in source. Default: the current folder. Exits 1 on any FAIL.',

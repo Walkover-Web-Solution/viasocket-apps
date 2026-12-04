@@ -614,6 +614,25 @@ test('mcp refuses a bad definition by key before creating anything, and reads ${
   const missing = runMcp([], fake, mcp, dir)
   assert.equal(await missing.exited, 1)
   assert.match(missing.output.text, /login\.clientSecret needs MISSING_SECRET/)
+
+  // a name that is only in the shell's environment is never read: the definition is sent to the MCP service
+  const withSecret = (clientSecret) =>
+    JSON.stringify({
+      ...DEFINITION,
+      login: { mode: 'oauth', validationUrl: 'https://x.test/me', loginUrl: 'https://x.test/a', tokenUrl: 'https://x.test/t', clientId: 'c', clientSecret }
+    })
+  assert.ok(process.env.PATH, 'PATH is set in the shell')
+  writeFileSync(join(dir, 'viasocket.mcp.json'), withSecret('${PATH}'))
+  const shellOnly = runMcp([], fake, mcp, dir)
+  assert.equal(await shellOnly.exited, 1)
+  assert.match(shellOnly.output.text, /login\.clientSecret needs PATH, which is not in /)
+
+  // viaSocket's own keys never go into the definition, even from the env file
+  writeFileSync(join(dir, 'viasocket.mcp.json'), withSecret('${VIASOCKET_AGENT_TOKEN}'))
+  const ownKey = runMcp([], fake, mcp, dir)
+  assert.equal(await ownKey.exited, 1)
+  assert.match(ownKey.output.text, /names VIASOCKET_AGENT_TOKEN: a viaSocket key never goes into an MCP server's definition/)
+  assert.ok(!ownKey.output.text.includes('tok_abc'), 'the token was printed')
 })
 
 test('mcp moves an ids-only viasocket.mcp.json of the earlier layout, keeps the slug from its URL, and the next run updates that server', async (t) => {

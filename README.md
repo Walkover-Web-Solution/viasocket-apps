@@ -64,8 +64,7 @@ npx viasocket-apps check src
 It finds every viaSocket slug, key, id and URL in your code and says whether each names a real app, action
 or trigger (keys are case-sensitive), is used where its call expects it, and whether any viasocket URL was
 built by hand. No dependencies; exits 1 on a failure, so it can be a test. It reads no `.env` file and prints
-no line of code. (The same checker is served at `https://flow.viasocket.com/viasocket-check.mjs` for a machine
-without npm.)
+no line of code.
 
 Have your own OAuth app with a provider (your own client ID and client secret for Slack, say)? Your users can
 sign in through it instead of viaSocket's: your name on the consent screen, nothing else changes, no code.
@@ -106,15 +105,13 @@ It is the OAuth sign-in the viaSocket MCP uses: it opens viaSocket's authorize p
 sign in, pick the workspace, click **Allow**, and the token is written to `.env` as
 `VIASOCKET_AGENT_TOKEN` (and `VIASOCKET_ORG_ID`, if the file has none). The browser redirects only to
 `127.0.0.1`, the exchange is PKCE-bound to this run, and nothing prints the token. `--no-open` prints the URL instead of opening a browser,
-`--env <file>` picks another file, `--timeout <s>` changes the five-minute wait. Without the package:
-`curl -fsSL https://flow.viasocket.com/viasocket-login.mjs -o viasocket-login.mjs && node viasocket-login.mjs`
-is the same command.
+`--env <file>` picks another file, `--timeout <s>` changes the five-minute wait.
 
 ### The product's MCP server from the command line
 
 Describe the server once in `viasocket.mcp.json` (its name and slug, its login as `none`, `api-key` or
 `oauth`, its tools as your own endpoints with a JSON Schema each, its skills and prompts; a secret goes in
-as `"${ENV_NAME}"` and is read from `.env`), then:
+as `"${ENV_NAME}"` and is read from `.env`, never from the shell's environment), then:
 
 ```sh
 npx viasocket-apps mcp

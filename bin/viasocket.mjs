@@ -10,10 +10,8 @@
  *   npx -y viasocket-apps oauth-app <app> [--id-env <NAME> --secret-env <NAME>] [--remove] [--env .env]
  *   npx -y viasocket-apps check [folder or file ...]
  *
- * This file is `bin/viasocket.mjs` of the viasocket-apps package, which is how the skill runs it: the published
- * package by name and never a script downloaded from a URL. The same file is also served at
- * https://flow.viasocket.com/viasocket-login.mjs for a machine without npm (`node viasocket-login.mjs <command>`;
- * `check` then needs viasocket-check.mjs downloaded beside it).
+ * This file is `bin/viasocket.mjs` of the viasocket-apps package, which is how it is run: the published
+ * package by name, never a script downloaded from a URL.
  *
  * `login` is the OAuth 2.0 sign-in the viaSocket MCP uses (authorization code with PKCE, a client
  * registered on the spot): the command listens on a random port of 127.0.0.1, opens viaSocket's
@@ -604,12 +602,19 @@ async function ensureMcpToken(options, envFile) {
   return minted.token
 }
 
-/** `${NAME}` in any string of the definition is read from the environment or the env file; a missing one is an error. */
+/**
+ * `${NAME}` in any string of the definition is read from the env file, and only from it: the definition is sent to
+ * mcp.viasocket.com, so a name in it must never pull a value out of the shell's environment (a cloud key, a CI
+ * secret) that nobody put in the file for this. viaSocket's own keys are refused: a tool's headers never carry
+ * them. A missing one is an error.
+ */
 function fillEnv(value, envFile, path = '') {
   if (typeof value === 'string')
     return value.replace(/\$\{([A-Z0-9_]+)\}/g, (_match, name) => {
-      const found = process.env[name] ?? getEnv(envFile, name)
-      if (!found) throw new Error(`${path || 'the definition'} needs ${name}, which is neither in the environment nor in the env file`)
+      if ([TOKEN_ENV, SECRET_ENV, MCP_TOKEN_ENV].includes(name))
+        throw new Error(`${path || 'the definition'} names ${name}: a viaSocket key never goes into an MCP server's definition`)
+      const found = getEnv(envFile, name)
+      if (!found) throw new Error(`${path || 'the definition'} needs ${name}, which is not in ${envFile}`)
       return found
     })
   if (Array.isArray(value)) return value.map((item, index) => fillEnv(item, envFile, `${path}[${index}]`))
@@ -1329,9 +1334,7 @@ async function oauthAppCommand(options, envFile) {
 async function checkCommand(args) {
   const checker = new URL('./viasocket-check.mjs', import.meta.url)
   if (!existsSync(checker)) {
-    console.error(
-      'check needs viasocket-check.mjs beside this file: run it from the package (npx -y viasocket-apps check) or download https://flow.viasocket.com/viasocket-check.mjs next to this file.'
-    )
+    console.error('check needs viasocket-check.mjs beside this file: run it from the package (npx -y viasocket-apps check).')
     process.exitCode = 2
     return
   }

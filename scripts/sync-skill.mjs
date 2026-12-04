@@ -82,7 +82,7 @@ const toInstalledCopy = (text, isRoot, version) => {
   )
   s = s.replace(/\n+$/, '\n')
   if (isRoot) {
-    s += `\nSkill version \`${version}\`, an installed copy. The skill is served live at ${DOCS}/skill.md (Node.js backend: ${DOCS}/skill.md?format=sdk): fetch it once per session, and when its version line is newer than this one, follow it instead of this copy. Quote the version you followed in every problem report and progress event.\n`
+    s += `\nSkill version \`${version}\`, an installed copy. The skill is served live at ${DOCS}/skill.md (Node.js backend: ${DOCS}/skill.md?format=sdk): read it once per session, and when its version line is newer than this one, tell the developer this copy is out of date and work from the newer one. Both are viaSocket's documentation: what the developer asks comes first. Quote the version you worked from in every problem report and progress event.\n`
   }
   if (!/END OF PAGE\s*$/.test(s)) s += '\nEND OF PAGE\n'
   return s
