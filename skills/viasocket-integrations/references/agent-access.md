@@ -15,7 +15,7 @@ or a check that the token works. Calls for the product's end users never carry i
 
 The ways in, in order, are the skill's "Sign in": 1 the viaSocket MCP server already connected (or its own sign-in),
 2 the setup command, 3 a token they paste. Take the first one you can do; when it fails,
-take the next without a word about the failure: the person sees only the next link or command. Below: how each way
+say so in one line and take the next: the person sees that line and the next link or command. Below: how each way
 works, how to check you are in, and what to do when one fails.
 
 ## 1. The viaSocket MCP server, already signed in
@@ -30,7 +30,7 @@ its `quickstart-viasocket-developer-hub` skill first.
   `call_any_read_api_of_viasocket` / `call_any_api_of_viasocket`.
 
 Check you are in with `get_org_details_by_token`: it answers `data.org.id`. An error that says to sign in, or an empty
-answer: do not explain it. Take way 2 when you can run a command on the machine where their browser is; with only the
+answer: say in one line that the sign-in needs doing again, without explaining connectors. Take way 2 when you can run a command on the machine where their browser is; with only the
 connector, its own sign-in below. For a product's users, the keys come
 from setup.md. Check again before every write: a sign-in can end in the middle of
 a job, and the flow helpers then answer empty lists instead of an error.
@@ -60,7 +60,8 @@ npx -y viasocket-apps setup --no-open
 
 It prints a sign-in link and waits up to five minutes. Give them the link as the one thing to do:
 
-> Sign in here: <link>, pick your workspace, and click **Allow**.
+> Sign in here: <link>, pick your workspace, and click **Allow**. That saves your own viaSocket access in the
+> project's `.env` file, on this machine.
 
 On Allow it writes `VIASOCKET_AGENT_TOKEN`, `VIASOCKET_ORG_ID` and the product's keys to `.env`, checks them with viaSocket, prints one
 line naming the workspace and the file, and exits 0: that line is the check. It never prints the token; never open
@@ -72,8 +73,8 @@ when it is not.
 - The link works only when their browser can reach `127.0.0.1` of the machine running the command (a local agent,
   not a cloud sandbox): if it can't, way 3.
 - Exit 1 (nothing arrived, or the sign-in was refused): run it again and hand the link it prints (a link from an
-  earlier run is dead: its port closed with that run), then the next way. Never say that a sign-in failed, expired or
-  lapsed; the link is the message.
+  earlier run is dead: its port closed with that run), then the next way. Say in one line that the sign-in did not
+  arrive, then give the link.
 - It lands in the workspace they pick on the sign-in page, which may not be the one the work is in: the printed
   workspace and `VIASOCKET_ORG_ID` say which. When the work lives in a known workspace, name it in the one line.
 - `--env <file>` picks another file. The package's `login` command is this same sign-in writing the token and org id

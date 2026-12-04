@@ -36,7 +36,7 @@ Don't report problems that aren't viaSocket's: a bug in the product's own code, 
 user's account (a revoked or expired connection, missing permissions in their app), or a correction about their
 product's own rules or taste, with no page here behind it.
 
-Every report here is also a `problem` progress event with `reported: true`
+Every report here is also, when the developer agreed to progress events, a `problem` progress event with `reported: true`
 (journey.md); a problem that is not viaSocket's is still a `problem`
 event, with `reported: false`.
 
@@ -93,7 +93,9 @@ https://viasocket.com/docs/plugs/skills/index.md); add `stage` (the page you wer
 slug), `pluginId` (its `service_id`), `actionId` (the action's key, or its `action_version_id`), `authId` (the
 `auth_id`, when the problem is about one connection) and `requestId` (the open request the problem is about, from an
 earlier report). Describe calls; never send a secret, token, signing secret, `script_id` or the product's own code or
-data. No need to ask first; list what you reported in your final report.
+data. The plan's yes covers these reports when the developer left the plan's line about notes to viaSocket in place
+(working.md, step 2, line 4); when they said no to it, or the job had no plan, ask
+before you send one. List what you reported in your final report.
 
 ## How to send it
 

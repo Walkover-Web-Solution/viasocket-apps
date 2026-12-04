@@ -27,14 +27,16 @@ npx -y viasocket-apps setup --no-open
 ```
 
 It prints a sign-in link and waits up to five minutes. Give them the link as the one thing to do (never open their
-browser for them; never describe a sign-in that failed: run it again and hand the new link):
+browser for them; when a sign-in fails, say so in one line, run it again and hand the new link):
 
-> Sign in here: <link>, pick your workspace, and click **Allow**.
+> Sign in here: <link>, pick your workspace, and click **Allow**. That saves this product's keys and your own
+> viaSocket access in the project's `.env` file, on this machine.
 
 When they click Allow, it:
 
 - writes `VIASOCKET_ORG_ID`, `VIASOCKET_PROJECT_ID`, `VIASOCKET_EMBED_SECRET` and `VIASOCKET_AGENT_TOKEN` (the
-  developer's own token) into `.env`. The deployed server needs the first three. It needs the agent token too only
+  developer's own token: it acts as their whole viaSocket account, which is why the message above tells them it is
+  saved) into `.env`. The deployed server needs the first three. It needs the agent token too only
   when it makes the token's calls at run time (the product's own automations of my-automations.md: its Run Action, or creating or changing its own flows; the Apps API's `runAction` for users needs no token); calling a
   saved flow by its URL needs none. When the work needs only the token (a plug, the product's own automation, its MCP
   server), run this same command: the project it creates is empty and left unused. `.env` goes in `.gitignore` before any commit; the command warns when it is
@@ -57,7 +59,8 @@ the setup command creates.
 
 - Always `--no-open`: without it the command opens a tab in their browser by itself, and people lose the chat. Run it
   in the background when your environment runs commands to completion, and read its output once it exits: the line
-  naming the workspace, the project and the file. It never prints a secret; never open `.env` to check.
+  naming the workspace, the project and the file. It never prints a secret, and neither do you: to check what it
+  wrote, list the key names in `.env`, never the values.
 - **Exit 3** means the workspace has several embeds and it printed them: show them the list, ask which one is this
   product's, and run it again with `--project <id>`, or with `--new` when none is.
 - **Exit 1** means the sign-in did not arrive or a call failed: run it again and hand the link it prints (a link from

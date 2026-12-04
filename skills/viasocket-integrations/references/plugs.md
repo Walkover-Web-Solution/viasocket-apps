@@ -33,7 +33,7 @@ app with nothing live (the person chose to build it) or an action, trigger or fi
 `report_published`. The person asked for plug work itself → **person mode**, as the guide says.
 
 Only building or changing needs a guide. Listing or inspecting plugs, their actions, versions or analytics is a few
-reads from the table below, with no guide to fetch.
+reads (`https://viasocket.com/docs/plugs/knowledge-base/dh-agent-api.md` "Other calls"), with no guide to fetch.
 
 The guides' inputs (`ORG_ID`, `APP_NAME`, `APP_DOMAIN`, `API_BASE`, `PLUGIN_ID`, …): `ORG_ID` is the org from
 agent-access; `API_BASE` is `https://flow-api.viasocket.com`; the rest comes from the developer you work for or from the
@@ -47,25 +47,20 @@ and version ids), mapped without the MCP below. Knowledge-base sections the guid
 Every guide says the viaSocket MCP signs each call. With the MCP connected, that is so: follow the guide as written.
 With the token instead, make the same calls yourself:
 
-- **Every Developer Hub call** is `https://flow-api.viasocket.com/developers/<ORG_ID>/...` with the header
-  `Authorization: <VIASOCKET_AGENT_TOKEN>`. Where a guide says "call it with `call_any_read_api_of_viasocket`" send the
-  GET; where it says `call_any_api_of_viasocket`, send the POST, PUT, PATCH or DELETE with the full body the guide
-  gives. Most reads and updates take `filter` (the lookup) and `identifier` (a record id) as query params; responses
-  are `{ success, message, data }`.
-- **Which endpoint, URL, filter and body:** the API reference the MCP reads is public. Start at
-  `https://app.docstar.io/p/llms.txt?collectionId=eInXd9-ETenX` (the modules), open one module's `llms.txt`, then the
-  endpoint's `.openapi.yml` for its method, URL, params, body and sample responses. Fetch raw.
-- **Writes** go through the agent API the guides name
-  (`https://viasocket.com/docs/plugs/knowledge-base/dh-agent-api.md`), with `x-dh-agent-via: token` in place of the
-  guide's `mcp`. It writes the `aiLogs` entries itself; a plug-row MERGE the guide makes carries its own entry with
-  `"via": "token"`.
+- **Every Developer Hub call** is on `https://flow-api.viasocket.com` with the header
+  `Authorization: <VIASOCKET_AGENT_TOKEN>`. Where a guide says `call_any_read_api_of_viasocket`, send the GET; where it
+  says `call_any_api_of_viasocket`, send the POST, PUT or PATCH with the full body the guide gives. Every call, its path,
+  params and body is in `https://viasocket.com/docs/plugs/knowledge-base/dh-agent-api.md`; the same calls are in the
+  API reference the MCP reads (`https://app.docstar.io/p/llms.txt?collectionId=eInXd9-ETenX`). Fetch raw.
+- **Writes** go through the agent API with `x-dh-agent-via: token` in place of the guide's `mcp`. It writes the
+  `aiLogs` entries itself; a plug-row MERGE the guide makes carries its own entry with `"via": "token"`.
 - **The MCP's dedicated tools map to:**
 
   | tool | without the MCP |
   | --- | --- |
   | `get_org_details_by_token` | `GET https://flow-api.viasocket.com/oauth/v1/me` with the header → `data.user` and `data.org` (its `id`); `401` = sign in again |
-  | `list_plugins` | `GET /developers/<ORG_ID>/get/plugins?filter=getAllPlugins&identifier=<ORG_ID>` → `data[]`, `rowid` is the plug id |
-  | `list_auth_versions`, `list_actions_and_triggers`, `list_action_versions` | the Plugs module of the reference |
+  | `list_plugins` | `GET /developers/<ORG_ID>/get/plugins?filter=getAllPlugins&identifier=<ORG_ID>&fields=rowid,name,domain,status` → `data[]`, `rowid` is the plug id |
+  | `list_auth_versions`, `list_actions_and_triggers`, `list_action_versions` | the reads in `dh-agent-api.md` "Other calls" (always with `fields`: a connection read without it returns the client secret) |
   | `report_feedback` | `POST https://flow.sokt.io/func/scriVmoUHhmc`, no auth header, the body feedback.md gives, with `orgId` as that page says; answers `requestId` |
   | `report_published` | `POST https://flow.sokt.io/func/scriIJ3BvlIh` with the header and `{ pluginId, published, app?, actionIds?, note? }`, once after a publish on their own plug |
 

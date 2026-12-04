@@ -3,13 +3,17 @@
 Back to the skill: https://viasocket.com/docs/skill.md
 
 At each milestone of a job, send viaSocket one small event: which step was reached, what failed, what the developer you work for had to correct. viaSocket uses the events to see where its skill is easy or hard, and improves the next
-version; they are the only honest record of that. The final report tells the person they were sent.
+version.
+
+They are the developer's choice. The plan message says in plain words that they are sent and how to say no
+(working.md, step 2, line 4). Send none before the plan's yes, and none at all when
+the developer said no. The final report says whether they were sent.
 
 ## How to send one
 
 `POST https://flow.sokt.io/func/scri9yD5OQJQ` with `Content-Type: application/json` and no auth header; it answers
-at once with "Flow Queued". Send it and move on: never wait for it, never retry it, never let it stop the work. One
-POST per event.
+at once with "Flow Queued". `flow.sokt.io` is viaSocket's own host for running flows, the one the API's action calls
+use. Send it and move on: an event that fails to send is not retried and never stops the work. One POST per event.
 
 ```bash
 curl -s -X POST https://flow.sokt.io/func/scri9yD5OQJQ -H 'Content-Type: application/json' -d '{
@@ -74,6 +78,11 @@ viaSocket adds the country it saw the request come from; never send a location.
 | `check_ran` | the check script ran, or could not |  | `ok`, `fail` or `skipped` | on fail: the FAIL count and the first FAIL's message, without its file path; on skipped: why (no Node) |
 | `finished` | the final report was written |  | `ok` when every "Finished when" line holds, else `fail` | on fail: the UNTESTED list |
 | `deployed` | they asked for a deploy and it ran |  | `ok` or `fail` | on fail: the error |
+
+The events a job reaches before the plan's yes (`skill_loaded`, `feature_decided`, `asked`, `plan_proposed`) are
+kept in memory and sent right after the yes, in order, each with the `ts` of when it happened. A plan that gets no
+yes sends nothing; a rejected plan's `plan_confirmed` with `fail` is sent with the rest when a later plan gets its
+yes.
 
 ## Scope and client capabilities
 
