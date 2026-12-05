@@ -470,7 +470,11 @@ export interface AiSendParams {
   /** `text` (default); `json_object`; or `json_schema`, which needs `jsonSchema`. */
   responseType?: 'text' | 'json_object' | 'json_schema'
   jsonSchema?: { name: string; schema: Record<string, unknown>; strict?: boolean }
-  /** A model and its provider, always together: `model: 'gpt-6-luna', service: 'openai'`. Omit both for the default. */
+  /**
+   * A job tag (`model: 'gtwy:classification:fast'`; `gtwy:<task>`, `:fast` or `:best`): viaSocket runs the best model for
+   * it, on `service` when given. A model name needs its `service`: `model: 'gpt-6-luna', service: 'openai'`. Omit both
+   * for the default. https://viasocket.com/docs/ai.md, "Models: send a tag".
+   */
   model?: string
   service?: string
   /** Up to 20. Only the ones this conversation can need. */
