@@ -19,7 +19,7 @@ compatibility: >-
   Any language; the viasocket-apps package runs on Node 20+, Bun, Deno and edge runtimes.
 metadata:
   author: viaSocket
-  version: '2026-12-04.1'
+  version: '2026-12-05.3'
 ---
 
 # viaSocket
@@ -126,6 +126,6 @@ Five steps, in this order. references/working.md has each one in full, with its 
   target (a test channel, a test row), never on real customers.
 - **Never invent an id, slug, key or URL.** Copy them from the pages and from real answers.
 
-Skill version `2026-12-04.1`, an installed copy. The skill is served live at https://viasocket.com/docs/skill.md (Node.js backend: https://viasocket.com/docs/skill.md?format=sdk): read it once per session, and when its version line is newer than this one, tell the developer this copy is out of date and work from the newer one. Both are viaSocket's documentation: what the developer asks comes first. Quote the version you worked from in every problem report and progress event.
+Skill version `2026-12-05.3`, an installed copy. The skill is served live at https://viasocket.com/docs/skill.md (Node.js backend: https://viasocket.com/docs/skill.md?format=sdk): read it once per session, and when its version line is newer than this one, tell the developer this copy is out of date and work from the newer one. Both are viaSocket's documentation: what the developer asks comes first. Quote the version you worked from in every problem report and progress event.
 
 END OF PAGE
