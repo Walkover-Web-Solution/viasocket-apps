@@ -64,6 +64,8 @@ import type {
 const DEFAULT_API_BASE_URL = 'https://flow-api.viasocket.com'
 /** The AI API's thread id: the product's own string. */
 const AI_THREAD_ID = /^[A-Za-z0-9_-]{1,100}$/
+// gtwy's model tags, sent as `model` in place of a model name.
+const AI_MODEL_TAG = /^gtwy:/
 const AI_MAX_TOOLS = 20
 /** The API refuses more MCP servers than this in one send. */
 const AI_MAX_MCP_SERVERS = 10
@@ -802,7 +804,7 @@ export class UserScope {
      * Sends one message and returns the answer — or, with `delivery: 'rtlayer'`, the 202's
      * `channel` the answer will be published on (subscribe to it in the browser before sending).
      * Refuses, before any request, what the API would refuse: a threadId with other characters,
-     * `rtlayer` without a threadId, a model without its service, a jsonSchema without its responseType,
+     * `rtlayer` without a threadId, a model name without its service, a jsonSchema without its responseType,
      * more than 10 attachments or one that is not https.
      */
     send: (async (params: AiSendParams): Promise<AiReply | AiAccepted> => {
@@ -824,11 +826,13 @@ export class UserScope {
         }
         body.json_schema = params.jsonSchema
       }
-      if (!params.model !== !params.service) throw new ViaSocketError('ai.send: model and service go together', { status: null })
-      if (params.model) {
-        body.model = params.model
-        body.service = params.service
+      // A job tag (`gtwy:<task>[:fast|:best]`) may come alone: viaSocket picks the provider. A model name needs it.
+      if (params.service && !params.model) throw new ViaSocketError('ai.send: service goes with model', { status: null })
+      if (params.model && !params.service && !AI_MODEL_TAG.test(params.model)) {
+        throw new ViaSocketError('ai.send: a model name needs its service (a gtwy:<task> tag may come alone)', { status: null })
       }
+      if (params.model) body.model = params.model
+      if (params.service) body.service = params.service
       if (params.tools?.length) {
         if (params.tools.length > AI_MAX_TOOLS) throw new ViaSocketError(`ai.send: at most ${AI_MAX_TOOLS} tools in one call`, { status: null })
         body.extra_tools = params.tools.map((tool) => ({

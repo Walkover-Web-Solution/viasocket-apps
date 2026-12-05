@@ -252,6 +252,7 @@ const reply = await user.ai.send({
   threadId: 'support-7f3a9c', // your own string per conversation; omit to start one
   message: 'Where is the order for customer 4471?',
   prompt: 'You are an order assistant. Use lookup_order to fetch orders. Answer in one sentence.',
+  model: 'gtwy:chat:fast', // a job tag: viaSocket runs the best model for it. A model name needs service: 'openai'
   tools: [
     {
       name: 'lookup_order',

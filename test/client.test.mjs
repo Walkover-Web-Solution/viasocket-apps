@@ -440,7 +440,8 @@ test('ai.send with delivery rtlayer returns the channel from the 202, and needs 
 
 test('ai.send refuses what the API would refuse, before any request', async () => {
   const { user, calls } = client([])
-  await assert.rejects(() => user.ai.send({ message: 'hi', model: 'gpt-5.6-luna' }), /model and service/)
+  await assert.rejects(() => user.ai.send({ message: 'hi', model: 'gpt-5.6-luna' }), /model name needs its service/)
+  await assert.rejects(() => user.ai.send({ message: 'hi', service: 'openai' }), /service goes with model/)
   await assert.rejects(() => user.ai.send({ message: 'hi', jsonSchema: { name: 'x', schema: {} } }), /json_schema/)
   await assert.rejects(() => user.ai.send({ message: 'hi', threadId: 'has space' }), /threadId/)
   await assert.rejects(() => user.ai.send({ message: '' }), /message is required/)
@@ -749,4 +750,12 @@ test('a failed run never shows the script_id, the credential that runs actions, 
     assert.doesNotMatch(error.message, /scriSECRET123/)
     return true
   })
+})
+
+test('ai.send sends a gtwy model tag without a service', async () => {
+  const { user, calls } = client([ok({ thread_id: 't1', message_id: 'm1', content: 'Yes', finish_reason: 'completed' })])
+  await user.ai.send({ message: 'hi', model: 'gtwy:classification:fast' })
+  const body = JSON.parse(calls[0].body)
+  assert.equal(body.model, 'gtwy:classification:fast')
+  assert.equal('service' in body, false)
 })
