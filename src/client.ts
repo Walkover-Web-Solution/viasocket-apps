@@ -1065,9 +1065,9 @@ export class UserScope {
   }
 
   /**
-   * Every app this user has connected, as the API sends each entry: `identifier` is the `auth_id`
-   * (there is no `id` key), with the app's `service_id` and `service_name`, the `connection_label`
-   * and `isExpired`. Nothing is mapped or dropped.
+   * Every app this user has connected, as the API sends each entry: `id` is the `auth_id` (there is
+   * no `identifier` key; `auth_row_id` is viaSocket's row), with the app's `service_id` and
+   * `service_name`, the `connection_label` and `isExpired`. Nothing is mapped or dropped.
    */
   async listConnections(): Promise<Connection[]> {
     const { data } = await this.call<unknown>('GET', '/embed/authentications')

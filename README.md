@@ -586,7 +586,7 @@ The screens, the callback and the setup are in
 | `user.setFlowStatus(scriptId, n)` | Pause (`2`), resume or restore (`1`), or delete (`0`) one flow. Setting the state it is already in succeeds. |
 | `user.disableFlow(scriptId)` / `user.enableFlow(scriptId)` / `user.deleteFlow(scriptId)` | Pause, resume, delete. |
 | `user.renameFlow(scriptId, { title, description, meta })` | Rename a flow; `meta` comes back as `metadata` in the prebuilt UI's events. |
-| `user.listConnections()` | Every app this user has connected: `identifier` is the `auth_id` (no `id` key), with `service_id`, `service_name`, `connection_label` and `isExpired`; `isExpired: true` means reconnect it in place with `connect({ authId })`. |
+| `user.listConnections()` | Every app this user has connected: `id` is the `auth_id` (no `identifier` key), with `service_id`, `service_name`, `connection_label` and `isExpired`; `isExpired: true` means reconnect it in place with `connect({ authId })`. |
 | `user.revokeConnection(authId)` | Disconnect an app. Pause its flows first. |
 | `user.ai.send({ message, threadId, prompt, tools, mcpServers, attachments, responseType, delivery })` | One message to the assistant we run for this user. Returns `{ threadId, messageId, content, finishReason }`, or `{ threadId, messageId, channel }` with `delivery: 'rtlayer'`. |
 | `user.ai.threads()` / `user.ai.history(threadId, { page })` | This user's threads, newest first (`title` is `null` until the AI writes it); one thread's messages, 40 exchanges a page. |
