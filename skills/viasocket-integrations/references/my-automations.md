@@ -203,6 +203,12 @@ you posted in the test), `context.res.<stepname>.<path>` from what Run Action an
 always with `?.`; never from the catalog's sample or from a guess. `undefined` at run time means a path that was
 guessed.
 
+A step that would call an app for every item of a list goes in a flow of its own instead: the per-item webhook of
+step 5 (`runOncePerItem: true`), whose steps handle one item. The product, or a step of the first flow, posts it the
+whole list. https://viasocket.com/docs/automations.md, "The VM", says why, how the runs are spaced and the 1000-item
+limit. Each run reads its item at `context.req.body`: test by posting a list of one real item, map the paths from
+that item, and read the result in the run history, because the reply is only `Flow Queued`.
+
 Which AI action for which job, and a step whose reply comes later: ai-steps.md. Here
 the `inputData` is the one Run Action accepted, with context values interpolated:
 

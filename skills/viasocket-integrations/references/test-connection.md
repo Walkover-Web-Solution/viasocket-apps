@@ -61,7 +61,7 @@ connected through section 1 or 2.
 1. **Find the `auth_id`.** The command does not print it. Call
    `listConnections(<test user id>)`
    and take the entry whose `service_id` is the app's (`serviceIdFor(<test user id>, <app_slug>)` gives it).
-   Its `identifier` is the `auth_id`. With the product's own button, the product has already stored it.
+   Its `id` is the `auth_id` (there is no `identifier` key). With the product's own button, the product has already stored it.
 2. **Run each action once** against a test target (a test channel, a test row), the way the product will run it:
    actions-and-events.md, "Flow or enabled app".
 3. **Keep the real result.** Write later code from its shape, not from a page's sample.

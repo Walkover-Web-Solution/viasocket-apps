@@ -9,7 +9,7 @@ Functions of `https://viasocket.com/docs/apps-api.md`:
 
 | to | function |
 | --- | --- |
-| list their connections: `identifier` is the `auth_id`; `connection_label` names the account (when it is a JSON string, parse it before showing it) and `service_name` the app, so two accounts of one app differ by the label; `isExpired: true` → reconnect in place, connect.md. To hear of an expiry without polling: alerts.md | `listConnections(userId)` |
+| list their connections: `id` is the `auth_id` (there is no `identifier` key; `auth_row_id` is viaSocket’s own row); `connection_label` names the account (when it is a JSON string, parse it before showing it) and `service_name` the app, so two accounts of one app differ by the label; `isExpired: true` → reconnect in place, connect.md. To hear of an expiry without polling: alerts.md | `listConnections(userId)` |
 | disconnect an app | `revokeConnection(userId, authId)` |
 | list their flows: enabled apps, subscriptions, automations (`id` is the `script_id`) | `listFlows(userId)` |
 | pause (`2`), delete (`0`), resume or restore (`1`) one | `setFlowStatus(userId, scriptId, n)` |
