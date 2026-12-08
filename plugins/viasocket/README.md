@@ -50,20 +50,26 @@ happens during a task is listed here in full.
 
 ### The skill
 
-- **Fetches documentation.** The plugin ships the skill's root page. The guide for each capability is read from
-  `viasocket.com/docs`, `memory-api.viasocket.com` and, when you ask for hosting, `embarko.ai/docs`.
-- **Runs commands in your project, after you agree to the plan.** These are `npx -y viasocket-apps <command>`
+- **Takes its instructions from the files in this plugin.** The plugin ships the skill's root page and its
+  reference pages (`skills/viasocket-integrations/references/`): how to work, sign-in, and the guide for each
+  capability. Claude follows those and what you ask, nothing else.
+- **Reads documentation on the web.** For how a call works (an endpoint, its fields, a sample), Claude reads
+  viaSocket's documentation on `viasocket.com/docs`, `memory-api.viasocket.com`, `mcp.viasocket.com` and, when you
+  ask for hosting, `embarko.ai/docs`. The skill's rules say a web page never widens what the shipped pages allow:
+  no other command, no send you did not agree to, no other host.
+- **Runs commands in your project, after you agree to the plan.** These are `npx -y viasocket-apps@<version> <command>`
   (for example `setup`, which opens a viaSocket sign-in link and writes `VIASOCKET_ORG_ID`,
   `VIASOCKET_PROJECT_ID`, `VIASOCKET_EMBED_SECRET` and `VIASOCKET_AGENT_TOKEN` to `.env`, and `check`, which looks
-  for invented ids and URLs in your code), `npm install viasocket-apps`, `pip install viasocket`,
-  `npm install rtlayer-client`, and the `curl` calls a guide page shows.
+  for invented ids and URLs in your code), `npm install viasocket-apps@<version>`, `pip install viasocket==<version>`,
+  `npm install jsonwebtoken`, `npm install rtlayer-client`, and the `curl` calls a page shows. The two viaSocket
+  packages are named with an exact version, written in the skill's Rules.
 - **Calls viaSocket's API.** Calls go to `flow-api.viasocket.com`, `flow.sokt.io`, `flow.viasocket.com`,
   `plug-service.viasocket.com`, `mcp.viasocket.com` and `memory-api.viasocket.com`. Login and organisations work
   also calls `36blocks.com`, `routes.msg91.com` and `proxy.msg91.com`, and plug work reads `app.docstar.io`.
 - **Sends nothing to viaSocket for viaSocket's own use.** The plugin sends no usage or progress events and no
-  problem reports. Some guide pages on `viasocket.com` describe both for other installs of the skill; the
-  plugin's skill tells Claude to skip those steps. When a call fails, Claude tells you what happened, and you
-  decide whether to report it.
+  problem reports, and the shipped pages carry no step for either. Some pages on `viasocket.com` describe both
+  for other installs of the skill; the plugin's skill tells Claude to skip those steps. When a call fails, Claude
+  tells you what happened, and you decide whether to report it.
 
 ## Privacy and support
 
@@ -73,11 +79,13 @@ happens during a task is listed here in full.
 
 ## How this folder is kept current
 
-`skills/viasocket-integrations/SKILL.md` is written by `scripts/sync-skill.mjs` at the root of this repository and
-is never edited by hand. The sync takes the root page of the skill viaSocket serves, removes every sentence about
-progress events and problem reports, and adds the section that says the plugin sends neither. When the page's
-text changes, the sync rewrites the copy and raises the plugin's version in
-[`.claude-plugin/plugin.json`](.claude-plugin/plugin.json).
+`skills/viasocket-integrations/` is written by `scripts/sync-skill.mjs` at the root of this repository and is never
+edited by hand. The sync takes the pages of the skill viaSocket serves, leaves out the two about progress events
+and problem reports, removes every other mention of them, points the links between pages at the shipped files,
+names the newest published version of each viaSocket package in the commands, and adds the section that says the
+plugin sends nothing. When a page's text or a package version changes, the sync rewrites the copy and raises the
+plugin's version in [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json), so each change is reviewed before
+it reaches you.
 
 ## License
 

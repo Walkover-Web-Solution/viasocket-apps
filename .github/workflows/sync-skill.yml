@@ -3,7 +3,8 @@ name: Sync skill copy
 # Keeps skills/viasocket-integrations/ equal to the skill viaSocket serves at https://viasocket.com/docs/skill.md,
 # so what `npx skills add Walkover-Web-Solution/viasocket-apps` and skills.sh install is never stale. Runs every
 # six hours and on demand; commits to main only when a page changed. Nothing is edited by hand in that folder.
-# The same run rewrites the Claude plugin's copy in plugins/viasocket/skills/ and raises the plugin's version.
+# The same run rewrites the Claude plugin's copy in plugins/viasocket/skills/ (its pages and the package versions its
+# commands name) and raises the plugin's version.
 on:
   schedule:
     - cron: '17 */6 * * *'
