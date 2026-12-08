@@ -2,52 +2,60 @@
 
 Back to the skill: https://viasocket.com/docs/skill.md
 
-The product's users bring their own apps and the product acts in them: reads their data, writes to them, reacts to
-their events. What the users get is a Connect button per app in the product's own screens. After it, the product runs
-that app's actions for them (send a message, add a row, fetch a report) and reacts to that app's events (a new lead, a
-new message), from the server, as that user. The product builds and holds no OAuth, no webhook and no app's quirks:
-viaSocket keeps each connection alive, and the product keeps one id per user and app.
+The product's users connect the apps they use, such as Gmail, Slack, HubSpot and more. The product can then run
+actions in those apps and react to their events, as that user. viaSocket holds the sign-in and keeps each connection
+alive, so you build no OAuth, no webhooks and nothing app-specific. The product's server keeps each connection's
+`auth_id` per user and app, even when a user has several for one app. The ways below show what the product can do
+with a connection.
 
 ## Ways to do it
 
 Every way starts with the user's connection (connect.md). A product can use several.
 
-| way | use it when | what it costs or gives | read |
-| --- | --- | --- | --- |
-| a flow per user, one step per action | the product's code, or the user from a list, knows the action before it runs | retries and run history; a step can wait for a person, a set time or the app's reply | https://viasocket.com/docs/automations.md |
-| the enabled app | the product's AI picks the action at run time | one-shot: it cannot wait; its `script_id` acts as the user, so it stays on the server | "Flow or enabled app" on actions-and-events.md; as tools for the product's own agent: agent-tools.md |
-| a subscription | the product reacts to an app's events | a handler runs on viaSocket for each event; the product keeps the only copy of its record | "Events" on actions-and-events.md |
-| viaSocket's ready screens | the users build their own automations | the fewest screens to build: catalog, Connect, forms and their flow list, mounted in the product | https://viasocket.com/docs/embed.md |
-| the product's own screens | the product draws its own integrations page | full control of the look; the product renders the catalog and each action's form | https://viasocket.com/docs/catalog-api.md |
+- **Run a single action:** like sending an email or adding a row, with the result back right away. Enable the
+  app for that user and run it. Read "Flow or enabled app" on
+  actions-and-events.md
+- **Several steps, a schedule, or an action set up to run later:** a flow per user.
+  https://viasocket.com/docs/automations.md
+- **React when something happens in the app:** a subscription. "Events" on
+  actions-and-events.md
+- **Every app on your own integrations page:** your users search or browse all 2,300+ apps in your product's
+  screens, with a Connect button and a form for each action. https://viasocket.com/docs/catalog-api.md
+- **Users build their own automations:** viaSocket's screens in your product. https://viasocket.com/docs/embed.md
 
 ## Steps
 
-Work as the skill's "How to work" says (working.md). What this feature adds to it:
+Follow the skill's five steps ("How to work", working.md), with these additions:
 
-1. **Read, no sign-in yet.** "Find what to call" on actions-and-events.md finds the
-   app, its actions and triggers, and each one's key and version.
-2. **The plan's table.** Each input of each action or trigger is a product decision: what the user is asked, and when.
-   So show every row to the developer, and save the table in `viasocket-plan.md` and the report (working.md says how):
+1. **Find the actions and triggers first, before any sign-in.** "Find what to call" on
+   actions-and-events.md gives each one's app, key and version.
+2. **Plan every input.** For each action or trigger, add a block to `viasocket-plan.md`: one line naming it, its
+   version and its way ("Ways to do it"), then a table of every input with who gives it and when. The developer
+   corrects it before you build, and the report repeats it. For example:
 
-   | app | action or trigger (key, version) | key of `inputData` | who supplies it | when |
-   | --- | --- | --- | --- | --- |
-   | google-search-console | `fetch_Search_Analytics` `v9` | `siteUrl` | the user, from a list of their sites | once, right after Connect; stored with the connection |
-   | google-search-console | `fetch_Search_Analytics` `v9` | `startDate`, `endDate` | the product (last 28 days) | per run |
+   `fetch_Search_Analytics` `v9` on google-search-console, run through the enabled app
 
-   The `when` column follows "Once, or per run" on actions-and-events.md. Below the
-   table, add one line per action: which way it runs ("Ways to do it"), and where the user sees and changes their
-   choices.
-3. **The keys and a test connection,** after the yes: setup.md, then
-   test-connection.md.
-4. **Build.** What else the product may need:
+   | input | who gives it | when |
+   | --- | --- | --- |
+   | `siteUrl` | the user, from a list of their sites | once, right after Connect |
+   | `startDate`, `endDate` | the product: the last 28 days | per run |
+   | `dimensions` | the product: `["date"]` | per run |
+   | `dataState`, `type`, `rowLimit` and the other optional keys | left out on purpose | — |
 
-   | the product needs to… | read |
-   | --- | --- |
-   | let a user connect an app and store the `auth_id` | connect.md |
-   | read options from a connected app and run its actions | actions-and-events.md |
-   | show its own name, not viaSocket's, on an app's consent screen, with its own client ID and secret; only when the developer asks, since viaSocket's works without one | own-oauth-app.md |
-   | list, pause, reconnect or revoke what a user has | manage.md |
-   | be told on its server when a user's connection expires or a user's flow fails | alerts.md |
+   Here the user can change their site later on the product's Integrations page. Which inputs to ask once: "Once,
+   or per run" on actions-and-events.md
+3. **After the developer's yes, get the keys, then a test connection:** setup.md,
+   then test-connection.md
+4. **Build,** reading the page for each thing the product needs:
+
+   - **Connect an app and store its `auth_id`:** connect.md
+   - **Read a connected app's options and run its actions:** actions-and-events.md
+   - **List, pause, reconnect or disconnect a user's connections and flows:**
+     manage.md
+   - **Hear on the product's server when a connection expires or a flow fails:**
+     alerts.md
+   - **Show the product's own name on an app's consent screen,** only if the developer asks:
+     own-oauth-app.md
 
 ## Limits
 
@@ -58,22 +66,17 @@ Work as the skill's "How to work" says (working.md). What this feature adds to i
 
 ## Finished when
 
-Each line below is decided, and the report says how. A request as short as "integrate Slack" still needs every
-line, for each action and trigger it uses.
+Every line holds for each action and trigger, however short the request, and the report says how.
 
-- **Who connects:** whoever owns the app account: a person, or for a company account its admin. The `auth_id` is
-  stored per user and app, under the product's own stable id for that owner (connect.md).
-- **Its whole life:** an expired connection is reconnected in place with its own `auth_id`, so nothing built on it
-  changes (the product hears of it through alerts.md). A user who connects a
-  different account, or disconnects, gets every flow and subscription on the old one updated or paused before it is
-  revoked (manage.md). Each write (one row per invoice, one post per ticket) happens
-  once, even when it is triggered twice.
-- **Each input:** every key of every `inputData` is in the plan's table, decided by "Once, or per run".
-- **Each action's way:** one row of "Ways to do it" per action and trigger.
-- **Where it runs:** actions run from the server, and each `script_id` is used only for the user who owns it. The
-  browser holds only the embed token, plus an expired connection's own `auth_id` to reconnect it
-  (connect.md).
-- **Tested:** each action ran once on the test connection and each subscription saw a real event; anything that did
-  not is **UNTESTED**, with why.
+- **Shared company accounts:** the company's admin connects it, and its `auth_id` is saved under the company, not
+  the admin, so it outlives them. The server checks a member belongs to that company before using it.
+- **Expiry:** reconnected in place, same `auth_id` (alerts.md).
+- **A changed or removed account:** its flows and subscriptions are updated or deleted before it is revoked
+  (manage.md).
+- **No double writes:** a write triggered twice happens once.
+- **The plan's table:** every input, and each action's way ("Ways to do it").
+- **Where it runs:** on the server, each `script_id` only for its own user. The browser holds only the embed token,
+  and an expired connection's `auth_id` to reconnect it (connect.md).
+- **Tested:** each action ran and each subscription saw a real event; anything else is **UNTESTED**, with why.
 
 END OF PAGE

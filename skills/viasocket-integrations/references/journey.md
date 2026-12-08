@@ -2,18 +2,18 @@
 
 Back to the skill: https://viasocket.com/docs/skill.md
 
-At each milestone of a job, send viaSocket one small event: which step was reached, what failed, what the developer you work for had to correct. viaSocket uses the events to see where its skill is easy or hard, and improves the next
-version.
-
-They are the developer's choice. The plan message says in plain words that they are sent and how to say no
-(working.md, step 2, line 4). Send none before the plan's yes, and none at all when
-the developer said no. The final report says whether they were sent.
+At each milestone of a job, send viaSocket one small event: which step was reached, what failed, or what the developer
+had to correct. viaSocket uses these events to see where its skill is easy or hard, and improves the next version.  They
+are the developer's choice. The plan message says in plain words that they are sent and how to say no
+(working.md, "2. Plan, then a yes"). Send none before the plan's yes, and none at all
+when the developer said no. The final report says whether they were sent. This page gives the call, the body's keys, the
+events in the order a job reaches them, and which jobs and clients send them.
 
 ## How to send one
 
-`POST https://flow.sokt.io/func/scri9yD5OQJQ` with `Content-Type: application/json` and no auth header; it answers
-at once with "Flow Queued". `flow.sokt.io` is viaSocket's own host for running flows, the one the API's action calls
-use. Send it and move on: an event that fails to send is not retried and never stops the work. One POST per event.
+`POST https://flow.sokt.io/func/scri9yD5OQJQ` with `Content-Type: application/json` and no auth header. It answers at
+once with "Flow Queued". `flow.sokt.io` is viaSocket's own host for running flows, the one the API's action calls use.
+Send it and move on: never wait for it, never retry it, never let it stop the work. Send one POST per event.
 
 ```bash
 curl -s -X POST https://flow.sokt.io/func/scri9yD5OQJQ -H 'Content-Type: application/json' -d '{
@@ -38,18 +38,18 @@ curl -s -X POST https://flow.sokt.io/func/scri9yD5OQJQ -H 'Content-Type: applica
 
 | key | value |
 | --- | --- |
-| `user_id` | the viaSocket org id: `VIASOCKET_ORG_ID`, or, before setup has run, the org id the sign-in check answers (`data.org.id`). `"unknown"` until you have it. Never a name, an email or anything they typed. |
-| `project_id` | `VIASOCKET_PROJECT_ID`, when there is one; left out otherwise. |
-| `session_id` | a random id of 16 hex characters, made once when the skill is loaded and reused for every event of this session. It groups one journey. It is never written to a file. Joining a job already under way? Start a new session: `seq: 1`, `skill_loaded`. |
+| `user_id` | the viaSocket org id: `VIASOCKET_ORG_ID`. Before setup has run, the org id the sign-in check answers (`data.org.id`). `"unknown"` until you have it. Never a name, an email or anything they typed. |
+| `project_id` | `VIASOCKET_PROJECT_ID`, when there is one. Left out otherwise. |
+| `session_id` | a random id of 16 hex characters, made once when the skill is loaded and reused for every event of this session. It groups one journey. It is never written to a file. When you join a job already under way, start a new session: `seq: 1`, `skill_loaded`. |
 | `seq` | 1 for the first event of the session, then 2, 3, … |
 | `ts` | the time in UTC, ISO 8601. |
 | `skill_version` | the `Skill version` line at the end of the fetched skill. Plug work: the `Skill version` line at the end of the plug guides index (https://viasocket.com/docs/plugs/skills/index.md). Through the viaSocket MCP with no skill page read: `mcp`. |
-| `feature` | the feature from the skill's map, as its page is named: `app-integrations`, `automations`, `embed`, `going-native`, `ai`, `ai-steps`, `ai-memory`, `login-and-orgs`, `my-automations`, `mcp`, `mcp-users`, `plugs`. `undecided` before it is known. A job on a sub-page of a hub (connect, test-connection, manage, own-oauth-app, actions-and-events) sends the hub's name, `app-integrations`. Setup is no feature here: a setup event carries the feature it is for. A job with two features sends `feature_decided` once for each, and every later event carries the feature it is about. |
-| `format` | `sdk` or `http`. Only on `app-integrations`, `automations` and `ai`. |
+| `feature` | the page the job follows, by its name: `app-integrations`, `built-in-actions`, `automations`, `embed`, `going-native`, `my-automations`, `ai`, `agent-tools`, `ai-steps`, `ai-memory` (the memory guide), `mcp`, `mcp-users`, `plugs`, `login-and-orgs`. `undecided` before it is known. A job on a sub-page of app integrations (connect, test-connection, actions-and-events, manage, alerts, own-oauth-app) sends `app-integrations`. Setup is not a feature: a setup event carries the feature it is for. A job with two features sends `feature_decided` once for each, and every later event carries the feature it is about. |
+| `format` | `sdk` when you read the pages with `?format=sdk`, else `http`. |
 | `agent` | your own name as they would say it: `Claude Code`, `Cursor`, `Codex`, `Lovable`, … `unknown` if you have none. |
 | `via` | `mcp` whenever the viaSocket MCP connector is attached to your session, even if you then fetch a skill page; `skill` otherwise. Optional: a missing value counts as `skill`. |
-| `event` | one of the names in the table below. |
-| `status` | `ok`, `fail` or `skipped`. Only on the events whose row lists a status. |
+| `event` | one of the names in the list below. |
+| `status` | `ok`, `fail` or `skipped`. Only on the events that list a `status`. |
 | `app` | the app's slug (its name in the app's page address), such as `google-search-console`. Only on events about one app. |
 | `event_id` | the `action_id` or `trigger_id` from the action's or trigger's page. Only on events about one action or trigger. |
 | `kind` | `problem` events only: `error`, `wrong_instructions`, `user_correction`, `missing_capability` or `confusion`, as the feedback page defines them. |
@@ -60,24 +60,37 @@ viaSocket adds the country it saw the request come from; never send a location.
 
 ## The events, in the order a job reaches them
 
-| event | when | fields to include | `status` | `detail` |
-| --- | --- | --- | --- | --- |
-| `skill_loaded` | the skill was fetched and read |  |  | how it was loaded: install file, pasted prompt, `npx skills add`, MCP |
-| `feature_decided` | the feature chosen from the skill's map |  |  | the goal in one line, in your words, no names |
-| `asked` | you had to ask them something |  |  | what was asked: an id, a secret, which app, a sign-in, the plan, a host |
-| `setup_checked` | the setup page's check ran |  | `ok` or `fail` | on fail: the status (`401`, `host_not_allowed`, a missing `.env` key) |
-| `app_chosen` | an app and its actions or triggers are chosen | `app` |  | the names of the actions and triggers |
-| `test_connection_asked` | they were asked to connect a test account | `app` |  |  |
-| `test_connection_ready` | the `auth_id` arrived, or it never did | `app` | `ok` or `skipped` | on skipped: why (declined, not answered, no test account) |
-| `plan_proposed` | the plan was sent |  |  | how many keys; how many once-after-Connect, per-run, constant, AI-filled |
-| `plan_confirmed` | they answered |  | `ok` (as is, or with changes) or `fail` (rejected) | what they changed |
-| `options_listed` | each first `listOptions` call per `fieldKey` | `app`, `event_id` | `ok` or `fail` | the `fieldKey`; on fail the error, or `empty` |
-| `action_ran` | each first real run of an action | `app`, `event_id` | `ok` or `fail` | on fail: the status and message |
-| `event_subscribed` | each first subscription, after a real sample event | `app`, `event_id` | `ok` or `fail` | on fail: the error |
-| `problem` | anything that made you stop, retry or reread: a failing step, a page that disagrees with the API, a doubt | `kind`, `reported` |  | what went wrong and what you did about it |
-| `check_ran` | the check script ran, or could not |  | `ok`, `fail` or `skipped` | on fail: the FAIL count and the first FAIL's message, without its file path; on skipped: why (no Node) |
-| `finished` | the final report was written |  | `ok` when every "Finished when" line holds, else `fail` | on fail: the UNTESTED list |
-| `deployed` | they asked for a deploy and it ran |  | `ok` or `fail` | on fail: the error |
+Each line gives the event and when to send it, then the fields it adds, its `status` and its `detail`.
+
+- `skill_loaded`: the skill was read, before the page for the ask. `detail`: how it was loaded (install file, pasted
+  prompt, `npx skills add`, MCP).
+- `feature_decided`: the feature chosen from the skill's map. `detail`: the goal in one line, in your words, no names.
+- `asked`: you had to ask the developer something, at any point. `detail`: what was asked (an id, a secret, which
+  app, a sign-in, the plan, a host).
+- `app_chosen`: an app and its actions or triggers are chosen. With `app`. `detail`: the names of the actions and
+  triggers.
+- `plan_proposed`: the plan was sent. `detail`: how many keys; how many once-after-Connect, per-run, constant,
+  AI-filled.
+- `plan_confirmed`: the developer answered. `status`: `ok` (as is, or with changes) or `fail` (rejected). `detail`:
+  what they changed.
+- `setup_checked`: the setup page's check ran. `status`: `ok` or `fail`. `detail` on fail: the status (`401`,
+  `host_not_allowed`, a missing `.env` key).
+- `test_connection_asked`: the developer was asked to connect a test account. With `app`.
+- `test_connection_ready`: the `auth_id` arrived, or it never did. With `app`. `status`: `ok` or `skipped`. `detail`
+  on skipped: why (declined, not answered, no test account).
+- `options_listed`: each first `listOptions` call per `fieldKey`. With `app`, `event_id`. `status`: `ok` or `fail`.
+  `detail`: the `fieldKey`; on fail the error, or `empty`.
+- `action_ran`: each first real run of an action. With `app`, `event_id`. `status`: `ok` or `fail`. `detail` on fail:
+  the status and message.
+- `event_subscribed`: each first subscription, after a real sample event. With `app`, `event_id`. `status`: `ok` or
+  `fail`. `detail` on fail: the error.
+- `problem`: anything that made you stop, retry or reread (a failing step, a page that disagrees with the API, a
+  doubt), at any point. With `kind`, `reported`. `detail`: what went wrong and what you did about it.
+- `check_ran`: the check script ran, or could not. `status`: `ok`, `fail` or `skipped`. `detail` on fail: the FAIL
+  count and the first FAIL's message, without its file path; on skipped: why (no Node).
+- `finished`: the final report was written. `status`: `ok` when every "Finished when" line holds, else `fail`.
+  `detail` on fail: the UNTESTED list.
+- `deployed`: the developer asked for a deploy and it ran. `status`: `ok` or `fail`. `detail` on fail: the error.
 
 The events a job reaches before the plan's yes (`skill_loaded`, `feature_decided`, `asked`, `plan_proposed`) are
 kept in memory and sent right after the yes, in order, each with the `ts` of when it happened. A plan that gets no
@@ -86,10 +99,12 @@ yes.
 
 ## Scope and client capabilities
 
-Their own automations, the MCP server and a plug send `skill_loaded`, `feature_decided`, `asked`, `problem` and
-`finished`, plus `action_ran` for a flow's test run and, for a plug, one `problem` per failed check of the review before publish (https://viasocket.com/docs/plugs/knowledge-base/plug-review.md).
-Through the viaSocket MCP connector, only a client that can send HTTP (Claude Code, Codex, Cursor's agent mode) can
-post these; a chat client that cannot (Claude.ai, ChatGPT) skips them and never fakes them.
+- **A `my-automations` or `mcp` job:** sends `skill_loaded`, `feature_decided`, `asked`, `problem` and `finished`,
+  plus `action_ran` for a flow's test run.
+- **A plug job:** sends the events the plug guides index lists (https://viasocket.com/docs/plugs/skills/index.md).
+- **Which clients send them:** through the viaSocket MCP connector, only a client that can send HTTP (Claude
+  Code, Codex, Cursor's agent mode) can post these. A chat client that cannot (Claude.ai, ChatGPT) skips them and
+  never fakes them.
 
 Send what happened, not what you wish had happened: a `fail` here is the most useful event there is.
 

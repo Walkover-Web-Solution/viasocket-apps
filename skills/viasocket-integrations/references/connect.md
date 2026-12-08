@@ -2,95 +2,94 @@
 
 Back to the skill: https://viasocket.com/docs/skill.md
 
-Contents: 1. The token endpoint (server); 2. The Connect button (browser); 3. Right after Connect; Rules
+Contents: 1. The token endpoint; 2. The product's Connect button; 3. Right after Connect; Rules
 
-A user connects one of their apps once, from the product's own screen, and the product never holds an OAuth or a
-token: viaSocket keeps the connection alive. What the product keeps is the `auth_id` the connection answers, one per
-user and app, stored on the server. An app without sign-in has no Connect button: its `auth_id` is `NoAuth`.
+The product's server signs a token for the Connect button (section 1), the button opens viaSocket's popup
+(section 2), and some apps need a few choices right after (section 3). Each connection answers an `auth_id`; the rules
+at the end say how to store it, and cover the token and the app's `service_id`.
 
-Every function named here (`embedToken`, `serviceIdFor`) is defined in https://viasocket.com/docs/apps-api.md:
-copy its module once.
+An app without sign-in has no Connect button. Its `auth_id` is `NoAuth`.
 
-## 1. The token endpoint (server)
+Every function named here (`embedToken`, `serviceIdFor`, `listConnections`) is in
+https://viasocket.com/docs/apps-api.md. Copy its module once.
 
-The browser needs an embed token: signed with `VIASOCKET_EMBED_SECRET` per user, on the server, it is the one value
-the browser may hold, for the Connect popup and the prebuilt UI. The user is named by the product's own stable id
-for them (its database id), never an email or a session id: every connection, flow and alert is kept under that id,
-so a different id for the same person loses all of them.
-`embedToken(userId, { expiresIn: '1h' })` signs it for an hour. Without `expiresIn` it never expires: that one is
-only for the server's own calls and never reaches a browser.
-The browser gets it only from here, behind the product's login:
+## 1. The token endpoint
+
+The Connect popup runs in the browser, so it needs proof of which user is connecting. The product's server signs an
+embed token for the signed-in user with `VIASOCKET_EMBED_SECRET` and returns it only to that user, from behind the
+product's login. The token goes to the browser; the secret never does.
 
 ```js
 app.get('/api/viasocket/token', requireLogin, async (req, res) => {
-  const slugs = String(req.query.apps || '')
-    .split(',')
-    .filter(Boolean) // ?apps=slack,google-sheets
-  const serviceIds = Object.fromEntries(await Promise.all(slugs.map(async (slug) => [slug, await serviceIdFor(req.user.id, slug)])))
-  res.json({ token: embedToken(req.user.id, { expiresIn: '1h' }), serviceIds })
+  const token = embedToken(req.user.id, { expiresIn: '1h' }) // without expiresIn it never expires
+  const slugs = String(req.query.apps || '').split(',').filter(Boolean) // ?apps=slack,google-sheets
+  const serviceIds = Object.fromEntries(
+    await Promise.all(slugs.map(async (s) => [s, await serviceIdFor(req.user.id, s)]))
+  )
+  res.json({ token, serviceIds })
 })
 ```
 
-## 2. The Connect button (browser)
 
-It shows the app's icon (on the app's page) and name. The popup opens from the click itself, before any `await`, so
-fetch the token on page load. Only `openViasocketConnection` opens the
-popup: a hand-built viasocket URL, `window.open` or an iframe shows "Page not found".
+## 2. The product's Connect button
+
+The product draws its own Connect button.
+Load viaSocket's script, `https://flow.viasocket.com/connect.js`. The button's click calls the script's
+`openViasocketConnection`, which opens viaSocket's popup.
+Nothing else opens it: a viaSocket URL built by hand, `window.open` or an iframe shows "Page not found".
+
+The popup first lists the app's triggers and actions for the user to pick, then shows the app's sign-in.
+To skip the list, pass them in `filteredActions` and set `skipActionSelection: true`.
+A reconnect (with `authId`) always shows the list.
 
 ```html
 <script src="https://flow.viasocket.com/connect.js"></script>
 <script type="module">
-  const { token, serviceIds } = await fetch('/api/viasocket/token?apps=<app_slug>').then((r) => r.json()) // on page load
+  // on page load, not in the click: the browser blocks a popup opened after an await
+  const { token, serviceIds } = await fetch('/api/viasocket/token?apps=<app_slug>').then((r) => r.json())
   const save = (authId) =>
     fetch('/api/viasocket/connected', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ app: '<app_slug>', authId })
-    }) // store per user and app
+    })
   button.onclick = () =>
     openViasocketConnection(token, serviceIds['<app_slug>'], {
-      filteredActions: ['<action_id or trigger_id>'], // consent asks only these actions' and triggers' scopes: action_id in listActions
-      skipActionSelection: true, // with the actions named above, or an authId: straight to the app's sign-in and consent screen; alone it changes nothing
-      onSuccess: ({ data }) => save(data.id), // also for a success that lands after the popup was reported closed
+      filteredActions: ['<action_id or trigger_id>'], // consent asks only for these; ids from listActions
+      skipActionSelection: true,
+      onSuccess: ({ data }) => save(data.id), // data.id is the auth_id
       onError: ({ error }) => showError(error?.message)
       // authId: '<auth_id>' reconnects an expired connection in place
     })
 </script>
 ```
 
-The call also resolves with
-`{ status: 'success' | 'error' | 'closed', … }`; `closed` is not a failure, a success may still follow through
-`onSuccess`. The script also posts the same results as `message` events on the window; the callbacks need no listener. If you
-add one, accept only events from the page itself (`event.source === window`): a listener that trusts any `message`
-would also take a forged one.
-
 ## 3. Right after Connect
 
-Some apps need one choice per user before any action makes sense: their site, property, workspace or board. The
-pages of its events list them in a **Pickers** section. Make that choice part of connecting and store it with the
-`auth_id`. The rule and the code: actions-and-events.md, "Once, or per run".
+Some apps need a few choices from each user before anything works, such as their site in Google Search Console. Ask
+for them once, right after Connect, and save them in the product's database next to that connection's `auth_id`.
+Which inputs to ask once, and how to list their options:
+actions-and-events.md, "Once, or per run".
 
 ## Rules
 
-- The browser's token lives an hour (`expiresIn: '1h'`), and the page may stay open longer: a click after that hour
-  ends with `status: 'error'` ("unauthorized user"). Fetch the token again before the hour ends (a
-  timer, or when the tab becomes visible again), or give `expiresIn` the longest time a page stays open (`'8h'`),
-  never no expiry.
-- An expired connection (`isExpired: true` in the user's connections) is reconnected in place with its `authId`,
-  so nothing stored against it changes. The product hears of the expiry without polling through the alert of
-  alerts.md.
-- One user's `auth_id` never serves another user. viaSocket checks that a connection belongs to the product, not to
-  which of its users, so the endpoint that saves an `auth_id` first checks it is in that user's own connections
-  (`listConnections(userId)`). If the product's end users serve customers of their own, the end
-  user connects, not their customer: a connection acts with the full rights of whoever signed in, so it belongs to
-  the person the product answers to.
-- An `auth_id` ends in `_<service_id>` but is one opaque value: never split or build it.
-- Code names an app by its slug (`slack`, `google-sheets`), exact and case-sensitive (`ZohoFSM`, not `zohofsm`), never
-  by its display name; some slugs look like ids.
-- Only the Connect popup and the prebuilt UI (its `open` and `filteredServices`) take a `service_id`: `serviceIdFor(userId, slug)` reads it from the app's
-  listing. Every other call takes the slug itself. An unknown slug is a 404 to report, not to retry.
-- A `service_id` is passed whole, as the listing gives it, with nothing added to it.
+**The embed token**
 
-Next, use the connection: actions-and-events.md.
+- **Sign it for as long as a page stays open.** It is fetched on page load, so an expired one makes the later click
+  fail ("unauthorized user").
+**The `auth_id`**
+
+- **Store it per user and app.** A user can connect one app more than once (a work and a personal Gmail), and each
+  connection has its own `auth_id`.
+- **Check the owner before you save it.** viaSocket doesn't check which user owns an `auth_id`, so first find it in
+  that user's connections (`listConnections(userId)`).
+- **Reconnect an expired connection with its `authId`** (`isExpired: true` in the user's connections). Connect
+  returns the same `auth_id`, so nothing stored against it changes. To hear of an expiry without polling:
+  alerts.md.
+
+**The `service_id`**
+
+- **The Connect popup takes the app's `service_id`, not its slug.** Section 1's `serviceIdFor` returns it; pass it as
+  it comes.
 
 END OF PAGE
