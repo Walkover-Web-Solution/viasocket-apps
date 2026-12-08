@@ -193,16 +193,17 @@ const main = async () => {
   const version = rootPage.match(/^\s*version: '([^']+)'/m)?.[1]
   if (!version) throw new Error('SKILL.md: no version line in its front matter')
 
-  // Every reference the root links, and every reference those link, one level deep.
-  const names = new Set(refsIn(rootPage))
+  // Every reference the root links, and every reference those link in turn, until no new page appears: a link
+  // to a reference becomes a relative one in the copy (toInstalledCopy), so every page a copied page links
+  // must be copied too, however deep it sits.
   const pages = new Map()
-  for (const name of [...names]) pages.set(name, await fetchSource(`references/${name}.md`))
-  for (const text of [...pages.values()]) {
-    for (const name of refsIn(text)) {
-      if (names.has(name)) continue
-      names.add(name)
-      pages.set(name, await fetchSource(`references/${name}.md`))
-    }
+  const queue = refsIn(rootPage)
+  while (queue.length) {
+    const name = queue.shift()
+    if (pages.has(name)) continue
+    const text = await fetchSource(`references/${name}.md`)
+    pages.set(name, text)
+    queue.push(...refsIn(text))
   }
 
   const files = new Map()

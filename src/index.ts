@@ -10,8 +10,8 @@
  *   const { serviceId, actions } = await user.listActions('slack')         // an app by its slug: its keys and versions
  *   const { scriptId } = await user.enable('slack', authId)                // once, for actions
  *   const { options } = await user.listOptions('slack', 'Send_Message', { fieldKey, authId, search })  // fill a dropdown
- *   const result = await viasocket.runAction(scriptId, 'Send_Message', inputData, { version: 'v107' })
- *   const sub = await user.subscribe('slack', 'New_Message', { authId, inputData, code: handler })
+ *   const result = await viasocket.runAction(scriptId, 'Send_Message', inputData, { version: 'v110' })
+ *   const sub = await user.subscribe('slack', 'New_Message_in_Channels', { authId, inputData, code: handler })
  *   const reply = await user.ai.send({ threadId, message, prompt, tools })  // a chat assistant we run for this user
  *
  * The browser half — opening the connect popup — lives at 'viasocket-apps/browser'.
