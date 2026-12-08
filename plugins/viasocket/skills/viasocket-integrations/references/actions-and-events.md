@@ -2,255 +2,142 @@
 
 Back to the skill: ../SKILL.md
 
-Contents: Find what to call; The tags on an action's keys; Flow or enabled app; Keys, versions and values; Once, or per run; Options; Your own code with the user's connection; Events; When it goes wrong
-
-Your product works in each user's connected apps: it runs actions, reads lists from the user's account and hears
-about new events. This page goes in that order. Find the action or trigger and read the tags on its keys. Choose
-the enabled app or a flow, and decide every value and when the user gives it. Then list a field's options, run
-your own code where no action fits, and subscribe to events. The last section matches errors to their causes. Each
-call starts from the user's `auth_id`, which they get by connecting the app
+Each call starts from the user's `auth_id`, which they get by connecting the app
 (connect.md).
 
-**Names in code:** an app by its slug (`gmail`, never its display name), an action or trigger by its key
-(`Send_Email`), a version by its number (`v55`, or `V55` as a listing prints it). A slug is exact and case-sensitive
-(`ZohoFSM`, not `zohofsm`); an unknown one answers 404: report it, do not retry.
+Contents:
 
-An **event** is what a trigger reports when it fires ("Events" below).
+- **Find what to call:** the app, its actions and triggers, and the names every call uses for them.
+- **Who gives each input, and when:** the user picks or types it, or the product fills it.
+- **Run an action:** call one action from your server and get its result back.
+- **Your own code with the user's connection:** a call no action covers.
+- **Events:** reacting when something happens in the user's app.
+- **When it goes wrong:** the errors whose cause is not obvious, and the fix for each.
 
-The functions named here (`findEnabledApp`, `runAction`, …) are in https://viasocket.com/docs/apps-api.md: copy its
-module once.
+The functions named here are in https://viasocket.com/docs/apps-api.md: copy its module once.
 
 ## Find what to call
 
 1. **The app.** <!--sdk-->`viasocket.catalog.search(name)` returns the matching apps, each with the `serviceId` that
-   opens its page.<!--/sdk-->`searchApps(name)` returns the apps whose name starts with the text; `appslugname` is the
-   slug. Before any code exists, search with no sign-in:
-   `https://plug-service.viasocket.com/plugins/search?prefix=<name>`.
-2. **The app's page,** `https://viasocket.com/docs/<app_slug>.md`: its slug,
-   sign-in and icon, and every action and trigger, one per line. `?search=<words>` filters them.
-3. **The action's or trigger's page,** linked from the app's page: its key, its version, and its `inputData` as a
-   TypeScript type. Code uses the key (`Send_Email`, exact and case-sensitive), not the page's path (`send-email`).
-4. **At run time,** `listActions(userId, '<app_slug>')` returns the same list live. Each action and trigger has
-   its `key`, published `version`, all `versions`, and `pauses`: `null`, or why a step with it waits ("Flow or
-   enabled app").
+   opens its page.<!--/sdk-->`searchApps(name)` returns the apps whose name starts with the text. You can run the
+   same search yourself, with no code: `https://plug-service.viasocket.com/plugins/search?prefix=<name>`. Every call to
+   viaSocket names the app by its slug (`appslugname`), exact and case-sensitive, never its display name. An unknown
+   slug answers 404: report it, do not retry.
+2. **The app's page,** `https://viasocket.com/docs/<app_slug>.md`: every action
+   and trigger, one per line, with its key and version. `?search=<words>` filters them. Every call names an
+   action or trigger by its key, not its page name. Each line links to its own page: its full inputs, with a note
+   explaining the marks after them.
 
-## The tags on an action's keys
+## Who gives each input, and when
 
-An action's page shows its `inputData` as a TypeScript type, with notes after some keys:
+Running an action or subscribing to a trigger sends its `inputData` to viaSocket. Send every required input, even one
+whose name looks technical. Each input comes from one of three places:
 
-- **`PICK`**: an id the user picks from a list (`listOptions`), or one an event or record already names (the pull
-  request number in a pull-request event).
-- **`KEYS`**: an object whose keys are the `value`s from `listOptions`, one entry per chosen option.
-- **`after <keys>`**: this list needs those keys chosen first. Send them in `existingFields`.
-- **`searchable`**: the list can filter by the text the user types (`search`).
-- **`WHEN <condition>`**: send the key only while the condition holds. **`REQUIRED WHEN`**: then it must be sent.
-- **`default`** and **`format`**: the value used when the key is left out, and the shape a text value must have.
-- **`AI-WRITTEN`**: in viaSocket's builder an AI writes this value from the person's words. Your code sends the
-  finished value itself, as the instruction on the action's details page describes it.
+- **The user picks it from a list.** For an id in the user's account, such as a channel or a sheet, the product shows a
+  dropdown filled from `listOptions`: the action's page gives the call (its Pickers section), and
+  https://viasocket.com/docs/form-renderer.md draws whole forms, with search and pages. If the event that started the
+  run already has the id, use it instead. Never ask the user to type an id, and never pick the first option for them: a
+  wrong id acts on the wrong record.
+- **The user types it, or the product fills it.** For a value that changes on every run, such as a message or a row:
+  a field on the product's screen, the product's own data, or its AI.
+- **The product's code sets it.** Only when one value is right for every user.
 
-## Flow or enabled app
+An id that stays the same on every run, such as the user's site or workspace, is picked once, right after Connect:
+connect.md, "Right after Connect".
 
-Two ways to run an action:
+## Run an action
 
-- **Run one action now and get the answer:** the enabled app. Use it when your server makes the call and needs
-  only the answer. Your code runs a fixed action (send this email, add this row), or your AI picks one from tools.
-  Enabling makes one flow for one user and connection (`auth_id`), and that flow can run any action of the app.
-  Enabling again makes a second flow. So look for the existing one first, and save its `script_id` with the
-  `auth_id`.
-- **Several steps, a start of its own, or a wait:** a flow. Use it for work that is more than one call from your
-  server: several steps, a start your server does not make (a schedule, an app's event), an action the user sets
-  up once to run later, a step that waits, or a run viaSocket should retry and keep in the user's run history.
-  Make a flow whose steps call the actions (https://viasocket.com/docs/automations.md). If your product needs the
-  result, add its own API as the next step.
+Your server makes two calls:
 
-An action whose `pauses` is set always needs a flow. It waits: `intervention` for a person, `delay` for a set time,
-`async` for the app's reply. Only a flow can continue after the wait (ai-steps.md).
-The enabled app runs once and returns.
+1. **Enable the app** once per user and connection (`auth_id`). viaSocket makes a flow for that user, the enabled app,
+   that can run any of the app's actions, and returns its `script_id`. Save it with the `auth_id`. Each enable makes
+   a new flow, so look for the saved one first.
+2. **`runAction`** with that `script_id`, the action's key and version from its page, and its `inputData`. It runs
+   the action and returns its result. Always send the version: with none, viaSocket runs the newest published one,
+   whose inputs may differ from the ones your code fills.
 
-**A `script_id` is a secret** (the root's "Rules"). Store it on your server with its `auth_id`, per user and
-connection, and keep both out of logs. The browser holds an `auth_id` only to reconnect an expired connection
-(connect.md). A reply can carry the `script_id` too (Slack's Send Message puts it in
-`metadata`), so send the browser only the fields it needs.
-
-**Your server checks who owns an id.** viaSocket checks only that a connection belongs to your product. So before
-any call, your server checks in its own records that the signed-in user owns the `auth_id` or `script_id` it uses.
-
-The enabled app's calls (a flow's are under "The steps" on https://viasocket.com/docs/automations.md):
+In code (each action's page shows it filled in for that action):
 
 ```js
-const slug = '<app_slug>'
+// 1. enable once per user and connection; later calls find the saved one
+const scriptId = (await findEnabledApp(userId, '<app_slug>', authId)) || (await enableApp(userId, '<app_slug>', authId))
 
-// run an action (enable once per user and connection)
-const scriptId = (await findEnabledApp(userId, slug, authId)) || (await enableApp(userId, slug, authId)) // authId: this connection's flow, for a user with two connections to one app
-const { options } = await listOptions(userId, slug, '<action_key>', { fieldKey: '<dotted.key>', authId, existingFields }) // per PICK key
-const result = await runAction(scriptId, '<action_key>', actionInput, { version: '<version>' })
+// 2. run the action: its key and version come from its page
+const result = await runAction(scriptId, '<action_key>', inputData, { version: '<version>' })
 ```
 
-- **What goes in:** `<action_key>` is the action's key ("Find what to call"), `<version>` its version (`v55`), and
-  `actionInput` its `inputData`. `authId` is the `id` of that connection in the user's connections, not its
-  `auth_row_id`. For an app without sign-in it is `NoAuth`.
-- **What comes back:** `runAction` answers the action's result itself, the object under "Sample result" on the
-  action's page. If that sample is wrapped as `{ success, data }`, your code gets only the part under `data`.
-- **A paused enabled app** (`status: 'paused'` in the flow list) refuses every run ("Flow is currently paused").
-  Resume it with `setFlowStatus(userId, scriptId, 1)`. Do not enable it again.
-Your own AI agent with the user's apps as tools (LangChain, Vercel AI SDK, any framework) runs through the enabled
-app: agent-tools.md.
-
-## Keys, versions and values
-
-- **One key per action or trigger.** Running, options and subscribing name it by its key, plus a version.
-  The sample event, automations, the prebuilt UI and Connect's `filteredActions`
-  take the plain `action_id` / `trigger_id` instead (`action_id` in the listing, and on its page).
-- **Pass the version whose fields you send.** A newer version may rename or add fields. So code that fills the
-  `inputData` pins its version. A form the user fills sends the version it was drawn for, on `listOptions` and on
-  the run (https://viasocket.com/docs/form-renderer.md does this). With no version, the run uses the published one,
-  which may have changed since. A version the listing does not show fails with 404 (on a run, as status 404 in
-  `errorMsg`).
-- **Copy keys, never type them from memory.** An action's key and its field keys are case-sensitive, and field keys
-  differ between actions of one app (`spreadsheet_Id`, `spreadSheet_id`). Nested keys are full dotted paths.
-- **Decide every key.** Send it or leave it out on purpose. Never drop a required key because it looks technical.
-  - A `PICK` key, and any value that depends on the user's own account (their workspace, personal or shared, admin
-    or not): the user chooses it on screen, from `listOptions`.
-  - A value that differs on every run: your product's own data or its AI fills it.
-  - A constant in code only when one value is right for every user.
-  - Never a text box for an id, and never the first option by default. A guessed id acts on the wrong record, or
-    fails.
-
-## Once, or per run
-
-Some `PICK` values are the same on every run for one user: their site, property, workspace, team, calendar, account
-or board. Ask for these **once, right after Connect**, not in every action's form:
-
-- show the list on the connection's own screen;
-- store the choice with the `auth_id`, show it there, and let the user change it;
-- fill the key from it on every run.
-
-A page with `PICK` or `KEYS` keys has a **Pickers** section. It gives each key's `fieldKey` and the keys it needs
-first. When there is one, it also names another action or trigger that lists the key with less chosen first
-(`Get_Site` lists `siteUrl` for Search Console). A value that changes with each run (a message, a row, a date
-range, a recipient) goes in the action's own form, or your product fills it.
-
-## Options
-
-- `fieldKey` is the full dotted path (`destination.channel_id`).
-- `existingFields` holds the values chosen so far, nested like `inputData`. Clear a key when what it depends on
-  changes.
-- **Search:** send what the user types in `search`. Only a `searchable` field filters on viaSocket's side. Filter
-  the others in your product. New text starts a new list, with no `paginate`.
-- **More pages:** a long list answers `hasMore: true` and a `paginate` value (opaque: a page number or a cursor).
-  Send it back with the same `search` and `existingFields` for the next page. It is `null` when there is no more.
-- A field can answer a `message` with its list, such as why it is empty or what to choose first. Show it.
-- Show `label`, send `value` verbatim. A `KEYS` key takes one entry per option `value`.
-- A list asked once after Connect is read the same way, from the action or trigger its Pickers section names
-  ("Once, or per run"):
-
-```js
-// right after Connect: the user's Search Console sites, once, stored with the auth_id
-const { options } = await listOptions(userId, slug, 'Get_Site', { fieldKey: 'siteUrl', authId }) // from the Pickers section of an action's page
-
-// a long, searchable list, as the user types and scrolls
-const page = await listOptions(userId, slug, '<action_key>', {
-  fieldKey: 'spreadsheet_id',
-  authId,
-  existingFields,
-  search: typed,
-  paginate: lastPage?.paginate
-})
-// page.options, page.hasMore, page.paginate, page.message
-```
+- **What goes in:** `inputData` is the action's inputs ("Who gives each input, and when"). `authId` is the `id` of
+  that connection in the user's connections, not its `auth_row_id`. For an app without sign-in it is `NoAuth`.
+- **An action that waits** (`pauses` in `listActions`: for a person, a set time or the app's reply) does not wait here.
+  An approval email still goes out, but the person's answer reaches nothing, because the enabled app has no step
+  after it. Make it a step of an automation instead: https://viasocket.com/docs/automations.md, "The steps".
+- **What comes back:** `runAction` answers the action's result itself, the object under "Sample result" on the action's
+  page. If that sample is wrapped as `{ success, data }`, your code gets only the part under `data`. A result can carry
+  the `script_id`: send the browser only the fields it needs.
 
 ## Your own code with the user's connection
 
-For an API the app's actions do not cover, `runCode(scriptId, code, inputData, { action })`
-runs a string of JavaScript where the action would run. `scriptId` is the enabled app's.
+When viaSocket has no action for what you need, `runCode(scriptId, code, inputData)` runs your own
+JavaScript with the user's connection. `scriptId` is the same one "Run an action" uses for that user and app, and the
+code reads `inputData` at `context.inputData`.
 
-- **Input and credentials:** `context.inputData` is the input, and `context.authData` the connection's credentials
-  (an OAuth connection's `access_token` among them).
-- **Calls:** `axios` and `fetch` add the credentials to calls to the app's own domains, when the app's connection
-  lists them. Elsewhere, add them from `context.authData` yourself.
-- **Result:** `return` the value the caller gets, as it is. A throw answers `400` with its message in
-  `errorMsg.message`.
-- **Helpers:** name an `action`, and its helper functions are in scope.
-
-Prefer an action whenever one exists. Custom code is yours to fix when the app's API changes, and the report lists
-it as such.
-
-The endpoint comes from the app's own API reference. This is the one exception to the root page's "Call only the hosts
-the pages name". Name the endpoint and its source in the plan and the report, and mark it UNTESTED until it ran on a
-test connection.
+Call the app's API with the `axios` and `fetch` your code is given, at an endpoint from the app's own API docs: they
+add the user's credentials for you. If a call still comes back unauthorized, add the token from `context.authData`
+(the user's connection) yourself.
 
 ## Events
 
-A subscription switches a trigger on for one user. For each event, viaSocket runs a **handler**: a string of
-JavaScript with `context`, `fetch` and `axios` in scope (no imports) and the event at `context.req.body`.
+To react when something happens in the user's app (a new email, a new row), subscribe to that trigger for the user.
+Each time it happens, viaSocket runs your **handler**: a short piece of JavaScript your server sends when it
+subscribes. It runs on viaSocket, finds the event at `context.req.body`, and has `axios` and `fetch` (no imports). Its
+usual job is to send the event to an endpoint of your product.
 
-- **The handler lives on viaSocket.** Your server builds it when it subscribes. So it may hold what it needs to
-  act: another app's `script_id`, an action key and version, or a bearer token that your product's own events
-  endpoint accepts for this user. Never commit or log it.
-- **Map its keys from a real event** (`sampleEvent`) for the same connection, not from the page's sample.
-- **Subscribing needs only the `auth_id`.** For an app without sign-in, leave it out (`NoAuth` here answers 404
-  "Authentication does not exist."). `triggerInput` is the trigger's own settings, from its page.
+1. **Get a real event** with `sampleEvent`, to see the keys the handler reads. It takes the `trigger_id` from the
+   trigger's page. If the user's account has no such event yet, use the "Sample event" on that page, and check its keys
+   on the first real event.
+2. **Write the handler.** It posts the event to your product's own endpoint with a token that endpoint accepts for
+   this user, so no one else can post to it. The token sits inside the handler on viaSocket: never commit or log it.
+3. **Subscribe** with the trigger's key and version, the `auth_id` (none for an app without sign-in),
+   the trigger's settings (`triggerInput`, its `inputData` from its page) and the handler.<!--sdk--> For an app without
+   sign-in, use the plain-HTTP `subscribeEvent` with no `auth_id`: `user.subscribe` requires one
+   (https://viasocket.com/docs/apps-api.md?format=http).<!--/sdk-->
+
 ```js
 const slug = '<app_slug>'
-const { actions } = await listActions(userId, slug)
-const trigger = actions.find((entry) => entry.key === '<trigger_key>')
-const event = await sampleEvent(trigger.action_id, authId, null, triggerInput) // map the handler from this
+
+// 1. a real event
+const event = await sampleEvent('<trigger_id>', authId, null, triggerInput)
+
+// 2. the handler: sends each event to your product, with this user's token
+const handler = `await axios.post("https://your-app.com/api/viasocket-events", { event: context.req.body, user: "${userId}" },
+  { headers: { authorization: "Bearer ${tokenForThisUser}" } })`
+
+// 3. subscribe
 const subscriptionId = await subscribeEvent(userId, slug, '<trigger_key>', authId, triggerInput, { code: handler }, { version: '<version>' })
 ```
 
-Send the event to your product's own API, with its own auth header, so the endpoint stays protected:
+To run another app's action when the event happens, build an automation with this trigger instead:
+https://viasocket.com/docs/automations.md, "The trigger".
 
-```js
-const handler = `await axios.post("https://your-app.com/api/viasocket-events", { event: context.req.body, user: "${userId}" },
-  { headers: { authorization: "Bearer ${apiKeyForThisUser}" } })`
-```
-
-Or run another app's action, with no server of yours involved. Before subscribing, enable that app for this user
-(its `script_id`). The key and the version are baked into the string, so update the handler when your code moves to
-a newer version:
-
-```js
-const handler = `
-const body = context.req.body
-const res = await axios.post("https://flow.sokt.io/func/${otherScriptId}", {
-  action: "${otherActionKey}",
-  version: "${otherActionVersion}",
-  inputData: { /* built from body: keys from a real sampleEvent, values decided as above */ }
-})
-const out = res.data
-const failed = typeof out?.success === "boolean" && "data" in out ? !out.success : out?.success === false
-if (failed) throw new Error(out?.errorMsg?.message || out?.message || "action failed")  // shows in the run history
-return out`
-```
-
-- Save `{ userId, app, trigger_key, version, script_id, auth_id, inputData, handler }` in your product's database, in
-  the same write that records the subscribe result. The flow list returns neither `inputData` nor the handler.
-  `readFlow` (https://viasocket.com/docs/automations.md) does.
-- `scheduledTime` in `inputData` sets how often a trigger that polls checks, in minutes, as a string: `"5"`, `"15"`
-  (used when it is left out), `"60"`, `"720"` or `"1440"`. Send it even though the trigger's page does not list it
-  in its `inputData` type. Some trigger pages say each poll covers a shorter window (Gmail's New Email Arrives:
-  5 minutes). Then set `scheduledTime` to that window, so no event falls between two polls.
-- `{ webhook: url }` instead of `{ code }` posts each raw event to that URL with no header of your product's own.
-  So the endpoint cannot tell viaSocket from anyone else. Use it only when the developer asks for exactly that.
+- `listFlows(userId)`, which lists the user's flows, does not return a subscription's `inputData` or handler.
+  To show or change them later, keep them in your product's database.
+- **A URL instead of a handler:** `{ webhook: url }` posts each event straight to that URL. viaSocket adds no token,
+  so anyone who knows the URL can post fake events to it. Use it only when the developer asks for it.
 
 ## When it goes wrong
 
-| symptom | cause |
+| error | cause and fix |
 | --- | --- |
-| 401 `unauthorized user` or `Invalid token structure`; 498 `invalid token` | 401: wrong secret, a `Bearer` prefix (the token goes bare), or a claim missing (`Invalid token structure`). 498: no `Authorization` header. |
-| 404 unknown app or action, or `errorMsg.status` 404 for a version | A slug, key or version typed from memory, or the page's path (`send-email`) used as the key. Copy it from the page or the listing. |
-| Empty option list | `existingFields` is flat or misses a dependency; or the field answered a `message`: show it. |
-| 400 `'<key>' has no options to list. Fields with options: …` | The `fieldKey` is not the full path of a field with a list (often the leaf of a nested key): send one the error names. |
-| A run fails with `Auth data not found`, or options with `Invalid authentication selected` | The connection was disconnected or deleted, or the `auth_id` is not one of your product's. Show the user a Connect button for that app, not the raw error. Then save the new `auth_id` and enable it once. |
-| `Flow is currently paused` | The enabled app or the flow is paused. Resume it with status `1`. |
+| 401 `unauthorized user` or `Invalid token structure`; 498 `invalid token` | The embed token: a wrong secret or a missing claim, a `Bearer` prefix (send it bare), or no `Authorization` header. |
+| The action's inputs stopped matching | A newer version was published and the call names none. Send the version your code fills. |
+| 404 for an app, an action or a version | A name typed from memory, or the page name used as the key. Copy it from the app's page or the listing. |
+| An empty option list | `existingFields` is flat or misses a value the field needs; or the field answered a `message`: show it. |
+| 400 `'<key>' has no options to list` | The `fieldKey` is not the full dotted path. Send one the error names. |
+| `Auth data not found` on a run, `Invalid authentication selected` on options | The connection was removed, or the `auth_id` is not your product's. Show the user a Connect button for that app, save the new `auth_id`, and enable it once. |
+| `Flow is currently paused` | The enabled app was paused (status `2`). Resume it with status `1` (manage.md); do not enable it again, which makes a second one. |
 | `runAction` throws "no flow has this script_id" | The `script_id` was deleted or mistyped. Find the enabled app again, or enable it. |
-| The app rejects the action | An invented value for a `PICK` key, or a `WHEN` key sent while its condition is false. |
-| A run fails with the app's message | The reply is `400` with `errorMsg: { status, message, data }`: the app's own status and message are in there. |
-| The user is asked the same thing in every action | A once-per-user `PICK` (site, property, workspace) built per run: choose it once after Connect. |
-| Code reads `undefined` from a result or an event | The shape came from a sample, not from a real run or a real event. |
-| `sampleEvent` throws, with `"No response"` in its message | It got a version id or a key. It takes the plain `trigger_id` (`action_id` in the listing). |
-| The fields changed under the code | The app published a newer version and the code names none: pin the version, or reread the page. |
-| The same event fires twice, or two `script_id`s for one app | Subscribed or enabled twice: check the saved record and the enabled app first. |
+| `sampleEvent` throws with `"No response"` | It got a version id or a key. Send the `trigger_id` from the trigger's page. |
+| The same event fires twice, or one app has two `script_id`s | It was subscribed or enabled twice. Check the saved record first. |
 | A user's connections seem lost | A different `userId` (`unique_identifier`) for the same person. |
 
 END OF PAGE

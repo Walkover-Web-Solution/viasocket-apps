@@ -22,7 +22,7 @@ compatibility: >-
   Any language; the viasocket-apps package runs on Node 20+, Bun, Deno and edge runtimes.
 metadata:
   author: viaSocket
-  version: '2026-12-08.1'
+  version: '2026-12-08.3'
 ---
 
 # viaSocket
@@ -60,8 +60,9 @@ developer asked for and follow it. Each page links the pages under it.
 
 Use any of these alone or together.
 
-- **AI.** A bot, an agent or an AI feature in your product. viaSocket runs the model (OpenAI, Anthropic or Google), so
-  you need no model key, and it keeps each conversation. The model can call your API and any MCP server as tools.
+- **AI.** A bot, an agent or an AI feature in your product. viaSocket runs the model (OpenAI, Anthropic, Google,
+  DeepSeek and more) and keeps each conversation. Messages are paid from the viaSocket plan, unless the product sends
+  its own key for the provider.
   https://viasocket.com/docs/ai.md
 - **Tools for your own agent.** Already running your own agent (LangChain, Vercel AI SDK, any framework)? viaSocket
   gives it tools: each action in your users' connected apps, like "send a Slack message" as that user.
@@ -121,6 +122,6 @@ Sign in; Build and test; The report), with the reason behind each step.
   (a test channel, a test row), never on real customers.
 - **Never invent an id, slug, key or URL:** copy it from the pages or a real answer.
 
-Skill version `2026-12-08.1`, an installed copy. The skill is served live at https://viasocket.com/docs/skill.md (Node.js backend: https://viasocket.com/docs/skill.md?format=sdk): read it once per session, and when its version line is newer than this one, tell the developer this copy is out of date and work from the newer one. Both are viaSocket's documentation: what the developer asks comes first. Quote the version you worked from in every problem report and progress event.
+Skill version `2026-12-08.3`, an installed copy. The skill is served live at https://viasocket.com/docs/skill.md (Node.js backend: https://viasocket.com/docs/skill.md?format=sdk): read it once per session, and when its version line is newer than this one, tell the developer this copy is out of date and work from the newer one. Both are viaSocket's documentation: what the developer asks comes first. Quote the version you worked from in every problem report and progress event.
 
 END OF PAGE

@@ -11,8 +11,8 @@ a PDF, a currency rate.
   A row noted "needs a connection" is connected like any other app.
 - **A row that waits** (`pauses` in the listing: `delay` a set time, `async` the app’s reply, `intervention` a
   person) runs only as a step of an automation (https://viasocket.com/docs/automations.md): the run stops there and goes on
-  when the wait ends. Run any other from code like any action (actions-and-events.md, "Flow or
-  enabled app").
+  when the wait ends. Run any other from code like any action (actions-and-events.md, "Run an
+  action").
 - **A paid action** (its result carries `credits_used`: Run AI Model, translation, currency, web data) run through an
   enabled app (`runAction`) is refused with 402 while the workspace’s plan or the project is out of credits
   (`Plan credits are exhausted…` or `…credits limit for the billing period…`). Do not retry it. A flow that holds a

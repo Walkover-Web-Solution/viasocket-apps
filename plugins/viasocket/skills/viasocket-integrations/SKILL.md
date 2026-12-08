@@ -59,8 +59,9 @@ developer asked for and follow it. Each page links the pages under it.
 
 Use any of these alone or together.
 
-- **AI.** A bot, an agent or an AI feature in your product. viaSocket runs the model (OpenAI, Anthropic or Google), so
-  you need no model key, and it keeps each conversation. The model can call your API and any MCP server as tools.
+- **AI.** A bot, an agent or an AI feature in your product. viaSocket runs the model (OpenAI, Anthropic, Google,
+  DeepSeek and more) and keeps each conversation. Messages are paid from the viaSocket plan, unless the product sends
+  its own key for the provider.
   https://viasocket.com/docs/ai.md
 - **Tools for your own agent.** Already running your own agent (LangChain, Vercel AI SDK, any framework)? viaSocket
   gives it tools: each action in your users' connected apps, like "send a Slack message" as that user.

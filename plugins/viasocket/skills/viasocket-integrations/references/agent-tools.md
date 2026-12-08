@@ -4,7 +4,7 @@ Back to the skill: ../SKILL.md
 
 Already running your own agent (LangChain, Vercel AI SDK, OpenAI Agents SDK, or any framework that takes JSON Schema
 tools)? viaSocket gives it tools: each action in your users' connected apps, like "send a Slack message" as that user.
-The model picks the action while it runs, so each tool runs through the user's enabled app (read "Flow or enabled app"
+The model picks the action while it runs, so each tool runs through the user's enabled app (read "Run an action"
 on actions-and-events.md). The package builds these tools for you, or you
 build them by hand.
 

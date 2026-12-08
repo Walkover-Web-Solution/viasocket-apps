@@ -68,7 +68,7 @@ send the developer to the dashboard to connect for the product's test.
    (`viasocket.user(<test user id>).serviceIdFor('<app_slug>')` gives it)<!--/sdk-->.
    Its `id` is the `auth_id` (there is no `identifier` key).
 2. **Run each action once** against a test target (a test channel, a test row), the way the product will run it:
-   actions-and-events.md, "Flow or enabled app". **Get each trigger's real event**
+   actions-and-events.md, "Run an action". **Get each trigger's real event**
    (`sampleEvent`), and see one subscription receive an event: "Events" on the same page.
 
 ## While you wait

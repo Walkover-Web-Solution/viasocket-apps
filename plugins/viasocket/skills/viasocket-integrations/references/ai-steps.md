@@ -64,7 +64,7 @@ The plugs the catalog tags AI (some are also under Documents or Network on built
 | [Transcribe Audio](https://viasocket.com/docs/speech-to-text/transcribe-audio.md) | Convert an audio file into a transcript with tone, a short summary, and key points. | `speech-to-text` · `Transcribe_Audio` · `v10` | `rowchi48nmy6` |
 | [Translate Text](https://viasocket.com/docs/text_translater/translate-text.md) | Translates the provided text into the selected language. | `text_translater` · `Translate_Text` · `v3` | `rowcyx7qgysg` |
 
-Run one that does not wait from code like any action (actions-and-events.md, "Flow or enabled app"),
+Run one that does not wait from code like any action (actions-and-events.md, "Run an action"),
 or any of them as a step of an automation (https://viasocket.com/docs/automations.md).
 Which ones are paid, and the refusal when credits run out: built-in-actions.md.
 

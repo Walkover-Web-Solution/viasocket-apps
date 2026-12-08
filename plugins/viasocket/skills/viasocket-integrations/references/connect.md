@@ -65,10 +65,10 @@ A reconnect (with `authId`) always shows the list.
 
 ## 3. Right after Connect
 
-Some apps need a few choices from each user before anything works, such as their site in Google Search Console. Ask
-for them once, right after Connect, and save them in the product's database next to that connection's `auth_id`.
-Which inputs to ask once, and how to list their options:
-actions-and-events.md, "Once, or per run".
+Some apps need a few choices from each user before anything works: an id that stays the same on every run, such as
+their site in Google Search Console. Ask for it once, right after Connect, save it in the product's database next to
+that connection's `auth_id`, and use it on every run. The action's page names the action or trigger that lists it
+(Pickers, "also listed by").
 
 ## Rules
 

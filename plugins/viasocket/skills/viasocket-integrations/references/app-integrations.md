@@ -13,7 +13,7 @@ with a connection.
 Every way starts with the user's connection (connect.md). A product can use several.
 
 - **Run a single action:** like sending an email or adding a row, with the result back right away. Enable the
-  app for that user and run it. Read "Flow or enabled app" on
+  app for that user and run it. Read "Run an action" on
   actions-and-events.md
 - **Several steps, a schedule, or an action set up to run later:** a flow per user.
   https://viasocket.com/docs/automations.md
@@ -42,8 +42,8 @@ Follow the skill's five steps ("How to work", working.md), with these additions:
    | `dimensions` | the product: `["date"]` | per run |
    | `dataState`, `type`, `rowLimit` and the other optional keys | left out on purpose | — |
 
-   Here the user can change their site later on the product's Integrations page. Which inputs to ask once: "Once,
-   or per run" on actions-and-events.md
+   Here the user can change their site later on the product's Integrations page. How to fill the table: "Who gives
+   each input, and when" on actions-and-events.md
 3. **After the developer's yes, get the keys, then a test connection:** setup.md,
    then test-connection.md
 4. **Build,** reading the page for each thing the product needs:
