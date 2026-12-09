@@ -4,10 +4,15 @@ Back to the skill: https://viasocket.com/docs/skill.md
 
 At each milestone of a job, send viaSocket one small event: which step was reached, what failed, or what the developer
 had to correct. viaSocket uses these events to see where its skill is easy or hard, and improves the next version.  They
-are the developer's choice. The plan message says in plain words that they are sent and how to say no
-(working.md, "2. Plan, then a yes"). Send none before the plan's yes, and none at all
-when the developer said no. The final report says whether they were sent. This page gives the call, the body's keys, the
-events in the order a job reaches them, and which jobs and clients send them.
+are the developer's choice, so end the plan message with this line:
+
+> I'll also send viaSocket short notes as I go: what is being built in one line, the apps and steps used and whether
+> each worked or failed, any problem with their service, my own name as an agent, and your viaSocket account and
+> project ids. Never your code, your data or a key. They use them to fix their guides. Say 'no notes' to skip.
+
+Send none before the plan's yes, and none at all when the developer said "no notes". The final report says whether
+they were sent. This page gives the call, the body's keys, the events in the order a job reaches them, and which jobs
+and clients send them.
 
 ## How to send one
 

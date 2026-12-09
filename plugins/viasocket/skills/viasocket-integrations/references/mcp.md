@@ -137,10 +137,9 @@ and nothing else changes for its users:
 
   The endpoints go live after their local test, because the sign-in from Claude is the only real test they have. The
   report lists that sign-in as UNTESTED until it ran.
-- **When someone else puts the endpoints live,** write what they need in a file of its own, such as `DEPLOY.md`
-  (working.md, "5. The report"): the files, the database change, the names of the
-  values to set and how to check. Never a secret value. The secret reaches them the way the product's other server
-  secrets do.
+- **When someone else puts the endpoints live,** write what they need in a file of its own, such as `DEPLOY.md`: the
+  files, the database change, the names of the values to set and how to check. Never a secret value. The secret
+  reaches them the way the product's other server secrets do.
 - **After viaSocket restarts its MCP service,** clients sign in again on their own. The user may see the sign-in
   once more.
 

@@ -10,9 +10,9 @@ its MCP server (mcp.md) and its plug (plugs.md).
 Calls for the end users never carry it. The product's keys (setup.md) sign those,
 and the keys do not work in the token's place.
 
-This page holds the three ways to the token and how to check each one, how calls carry the token, its rules, and
-which workspace it belongs to. The setup command (way 2) writes the token beside the product's keys. The order of the
-ways, and what to do when one fails, is "3. Sign in" on working.md.
+This page holds the three ways to the token, in the order to try them, and how to check each one, how calls carry the
+token, its rules, and which workspace it belongs to. The setup command (way 2) writes the token beside the product's
+keys. What to do when a way fails is "3. Sign in" on working.md.
 
 ## 1. The viaSocket MCP server, already signed in
 
@@ -61,7 +61,7 @@ Use it when you can neither run a command nor add or use an MCP server. Ask once
 `<the exact place>` is where your calls read it as `VIASOCKET_AGENT_TOKEN`: the project's `.env` or the builder's
 secret settings, named the way they see them. The page shows that one token and nothing else.
 
-When the place is this chat ("3. Sign in" on working.md says when), keep the token
+When they can open neither `.env` nor the builder's secret settings, they paste it in the chat: keep the token
 only where your calls read it, and never repeat it. Once the job is done, tell them in one line that **Regenerate**
 on the same page replaces it.
 

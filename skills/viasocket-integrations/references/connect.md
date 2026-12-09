@@ -68,8 +68,7 @@ A reconnect (with `authId`) always shows the list.
 
 Some apps need a few choices from each user before anything works: an id that stays the same on every run, such as
 their site in Google Search Console. Ask for it once, right after Connect, save it in the product's database next to
-that connection's `auth_id`, and use it on every run. The action's page names the action or trigger that lists it
-(Pickers, "also listed by").
+that connection's `auth_id`, and use it on every run. The action's page lists it under "Inputs the user picks".
 
 ## Rules
 

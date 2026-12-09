@@ -90,8 +90,8 @@ Use any of these alone or together.
 ## How to work
 
 Before you open a capability's page, sign in, change code or send anything, read
-references/working.md whole. It is the order every job follows (The page; Plan, then a yes;
-Sign in; Build and test; The report), with the reason behind each step.
+references/working.md whole. It is the order every job follows (Read the capability's page; Plan,
+then a yes; Sign in; Build and test; The report), with the reason behind each step.
 
 ## More docs
 

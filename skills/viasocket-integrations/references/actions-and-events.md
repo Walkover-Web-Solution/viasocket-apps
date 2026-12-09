@@ -24,7 +24,7 @@ The functions named here are in https://viasocket.com/docs/apps-api.md: copy its
    viaSocket names the app by its slug (`appslugname`), exact and case-sensitive, never its display name. An unknown
    slug answers 404: report it, do not retry.
 2. **The app's page,** `https://viasocket.com/docs/<app_slug>.md`: every action
-   and trigger, one per line, with its key and version. `?search=<words>` filters them. Every call names an
+   and trigger, one per line, with its key, version and what it does. `?search=<words>` filters them. Every call names an
    action or trigger by its key, not its page name. Each line links to its own page: its full inputs, with a note
    explaining the marks after them.
 
@@ -34,7 +34,7 @@ Running an action or subscribing to a trigger sends its `inputData` to viaSocket
 whose name looks technical. Each input comes from one of three places:
 
 - **The user picks it from a list.** For an id in the user's account, such as a channel or a sheet, the product shows a
-  dropdown filled from `listOptions`: the action's page gives the call (its Pickers section), and
+  dropdown filled from `listOptions`: the action's page gives the call ("Inputs the user picks"), and
   https://viasocket.com/docs/form-renderer.md draws whole forms, with search and pages. If the event that started the
   run already has the id, use it instead. Never ask the user to type an id, and never pick the first option for them: a
   wrong id acts on the wrong record.
@@ -56,7 +56,7 @@ Your server makes two calls:
    the action and returns its result. Always send the version: with none, viaSocket runs the newest published one,
    whose inputs may differ from the ones your code fills.
 
-In code (each action's page shows it filled in for that action):
+In code, with the action's key and version from its page:
 
 ```js
 // 1. enable once per user and connection; later calls find the saved one
@@ -81,9 +81,10 @@ When viaSocket has no action for what you need, `runCode(scriptId, code, inputDa
 JavaScript with the user's connection. `scriptId` is the same one "Run an action" uses for that user and app, and the
 code reads `inputData` at `context.inputData`.
 
-Call the app's API with the `axios` and `fetch` your code is given, at an endpoint from the app's own API docs: they
-add the user's credentials for you. If a call still comes back unauthorized, add the token from `context.authData`
-(the user's connection) yourself.
+Call the app's API with the `axios` and `fetch` your code is given, at an endpoint from the app's own API docs. They
+add the user's credentials only on the app's own domains (subdomains count); a call to any other domain goes out
+without them. Some connections allow every domain. A connection that lists no domains gets nothing added: read the
+real values from `context.authData` (the user's connection) and add them yourself.
 
 Prefer an action whenever one exists: custom code is yours to fix when the app's API changes, so tell the developer
 which calls are custom. Report the missing action too (feedback.md, "When viaSocket

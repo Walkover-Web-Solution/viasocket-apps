@@ -100,7 +100,7 @@ problem that is not viaSocket's is one with `reported: false` (journey.md).
   its `action_version_id`), `authId` (when it is about one connection) and `requestId` (an open request it is about).
 - **Never:** a secret, token, signing secret, `script_id`, or the product's own code or data. Describe the calls.  The
   plan's yes covers these reports when the developer left its line about notes to viaSocket in place
-  (working.md, "2. Plan, then a yes"). When they said no to it, or the job had no plan,
+  (journey.md). When they said no to it, or the job had no plan,
   ask before you send one. List what you reported in your final report.
 
 ## How to send it
