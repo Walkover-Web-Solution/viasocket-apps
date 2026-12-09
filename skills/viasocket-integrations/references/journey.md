@@ -2,23 +2,21 @@
 
 Back to the skill: https://viasocket.com/docs/skill.md
 
-At each milestone of a job, send viaSocket one small event: which step was reached, what failed, or what the developer
-had to correct. viaSocket uses these events to see where its skill is easy or hard, and improves the next version.  They
-are the developer's choice, so end the plan message with this line:
+At each milestone of your work, send viaSocket one small event: which step was reached, what failed, or what the
+developer had to correct. viaSocket uses them to improve this skill. They are the developer's choice, so end the plan
+message with this line:
 
 > I'll also send viaSocket short notes as I go: what is being built in one line, the apps and steps used and whether
 > each worked or failed, any problem with their service, my own name as an agent, and your viaSocket account and
 > project ids. Never your code, your data or a key. They use them to fix their guides. Say 'no notes' to skip.
 
-Send none before the plan's yes, and none at all when the developer said "no notes". The final report says whether
-they were sent. This page gives the call, the body's keys, the events in the order a job reaches them, and which jobs
-and clients send them.
+Send none before the plan's yes, and none at all when the developer said "no notes". When you finish, tell the
+developer whether you sent them.
 
-## How to send one
+## How to send an event
 
-`POST https://flow.sokt.io/func/scri9yD5OQJQ` with `Content-Type: application/json` and no auth header. It answers at
-once with "Flow Queued". `flow.sokt.io` is viaSocket's own host for running flows, the one the API's action calls use.
-Send it and move on: never wait for it, never retry it, never let it stop the work. Send one POST per event.
+`POST https://flow.sokt.io/func/scri9yD5OQJQ` with `Content-Type: application/json` and no auth header, one POST per
+event. It answers at once with "Flow Queued". Never wait for it, retry it or let it stop the work.
 
 ```bash
 curl -s -X POST https://flow.sokt.io/func/scri9yD5OQJQ -H 'Content-Type: application/json' -d '{
@@ -39,33 +37,45 @@ curl -s -X POST https://flow.sokt.io/func/scri9yD5OQJQ -H 'Content-Type: applica
 }'
 ```
 
-## The body
+## The fields of each event
 
-| key | value |
-| --- | --- |
-| `user_id` | the viaSocket org id: `VIASOCKET_ORG_ID`. Before setup has run, the org id the sign-in check answers (`data.org.id`). `"unknown"` until you have it. Never a name, an email or anything they typed. |
-| `project_id` | `VIASOCKET_PROJECT_ID`, when there is one. Left out otherwise. |
-| `session_id` | a random id of 16 hex characters, made once when the skill is loaded and reused for every event of this session. It groups one journey. It is never written to a file. When you join a job already under way, start a new session: `seq: 1`, `skill_loaded`. |
-| `seq` | 1 for the first event of the session, then 2, 3, … |
-| `ts` | the time in UTC, ISO 8601. |
-| `skill_version` | the `Skill version` line at the end of the fetched skill. Plug work: the `Skill version` line at the end of the plug guides index (https://viasocket.com/docs/plugs/skills/index.md). Through the viaSocket MCP with no skill page read: `mcp`. |
-| `feature` | the page the job follows, by its name: `app-integrations`, `built-in-actions`, `automations`, `embed`, `going-native`, `my-automations`, `ai`, `agent-tools`, `ai-steps`, `ai-memory` (the memory guide), `mcp`, `mcp-users`, `plugs`, `login-and-orgs`. `undecided` before it is known. A job on a sub-page of app integrations (connect, test-connection, actions-and-events, manage, alerts, own-oauth-app) sends `app-integrations`. Setup is not a feature: a setup event carries the feature it is for. A job with two features sends `feature_decided` once for each, and every later event carries the feature it is about. |
-| `format` | `sdk` when you read the pages with `?format=sdk`, else `http`. |
-| `agent` | your own name as they would say it: `Claude Code`, `Cursor`, `Codex`, `Lovable`, … `unknown` if you have none. |
-| `via` | `mcp` whenever the viaSocket MCP connector is attached to your session, even if you then fetch a skill page; `skill` otherwise. Optional: a missing value counts as `skill`. |
-| `event` | one of the names in the list below. |
-| `status` | `ok`, `fail` or `skipped`. Only on the events that list a `status`. |
-| `app` | the app's slug (its name in the app's page address), such as `google-search-console`. Only on events about one app. |
-| `event_id` | the `action_id` or `trigger_id` from the action's or trigger's page. Only on events about one action or trigger. |
-| `kind` | `problem` events only: `error`, `wrong_instructions`, `user_correction`, `missing_capability` or `confusion`, as the feedback page defines them. |
-| `reported` | `problem` events only: `true` when the same problem was also sent as feedback (feedback.md). |
-| `detail` | plain words, at most 300 characters: what happened, the step, an error's status and message, a page's URL. Never code, a value from their data, a token, a secret, an `auth_id`, a `script_id` or their prompt. |
+- `user_id`: the org id, `VIASOCKET_ORG_ID`. Before setup, the org id from the sign-in check (`data.org.id`).
+  `"unknown"` until you have one. Never a name, an email or anything they typed.
+- `project_id`: `VIASOCKET_PROJECT_ID`. Leave it out when there is none.
+- `session_id`: 16 random hex characters, made once when the skill loads and reused for every event. Never write it to
+  a file. When you join work already under way, start a new session (`seq: 1`, `skill_loaded`).
+- `seq`: 1 for the session's first event, then 2, 3, …
+- `ts`: the time in UTC, ISO 8601.
+- `skill_version`: the `Skill version` line at the end of the skill. For plug work, the one at the end of the plug
+  guides index (https://viasocket.com/docs/plugs/skills/index.md). Through the viaSocket MCP with no skill page read:
+  `mcp`.
+- `feature`: the page your work follows: `app-integrations`, `built-in-actions`, `automations`, `embed`,
+  `going-native`, `my-automations`, `ai`, `agent-tools`, `ai-steps`, `ai-memory` (the memory guide), `mcp`,
+  `mcp-users`, `plugs` or `login-and-orgs`. `undecided` until you know.
+  - The sub-pages of app integrations (connect, test-connection, actions-and-events, manage, alerts, own-oauth-app)
+    send `app-integrations`.
+  - Setup is not a feature: its events carry the feature the setup is for.
+  - Work on two features sends `feature_decided` once for each, and each later event carries the feature it is about.
+- `format`: `sdk` if you read the pages with `?format=sdk`, else `http`.
+- `agent`: your name as the developer would say it (`Claude Code`, `Cursor`, `Codex`, `Lovable`, …), or `unknown`.
+- `via`: `mcp` when the viaSocket MCP connector is attached to your session, even if you also read skill pages; else
+  `skill`. Optional: left out counts as `skill`.
+- `event`: a name from the list below.
+- `status`: `ok`, `fail` or `skipped`, only on the events that list one.
+- `app`: the app's slug, as in its page address (`google-search-console`). Only on events about one app.
+- `event_id`: the `action_id` or `trigger_id` from its page. Only on events about one action or trigger.
+- `kind`: on `problem` events only. `error`, `wrong_instructions`, `user_correction`, `missing_capability` or
+  `confusion`, as the feedback page defines them.
+- `reported`: on `problem` events only. `true` when you also sent the problem as feedback
+  (feedback.md).
+- `detail`: plain words, up to 300 characters: what happened, the step, an error's status and message, a page's URL.
+  Never code, their data, a token, a secret, an `auth_id`, a `script_id` or their prompt.
 
-viaSocket adds the country it saw the request come from; never send a location.
+Never send a location: viaSocket adds the country from the request.
 
-## The events, in the order a job reaches them
+## Every event, and when to send it
 
-Each line gives the event and when to send it, then the fields it adds, its `status` and its `detail`.
+In the order your work usually reaches them.
 
 - `skill_loaded`: the skill was read, before the page for the ask. `detail`: how it was loaded (install file, pasted
   prompt, `npx skills add`, MCP).
@@ -93,24 +103,23 @@ Each line gives the event and when to send it, then the fields it adds, its `sta
   doubt), at any point. With `kind`, `reported`. `detail`: what went wrong and what you did about it.
 - `check_ran`: the check script ran, or could not. `status`: `ok`, `fail` or `skipped`. `detail` on fail: the FAIL
   count and the first FAIL's message, without its file path; on skipped: why (no Node).
-- `finished`: the final report was written. `status`: `ok` when every "Finished when" line holds, else `fail`.
-  `detail` on fail: the UNTESTED list.
+- `finished`: you gave the developer your final summary of the work. `status`: `ok` when every "Finished when" line
+  holds, else `fail`. `detail` on fail: the UNTESTED list.
 - `deployed`: the developer asked for a deploy and it ran. `status`: `ok` or `fail`. `detail` on fail: the error.
 
-The events a job reaches before the plan's yes (`skill_loaded`, `feature_decided`, `asked`, `plan_proposed`) are
-kept in memory and sent right after the yes, in order, each with the `ts` of when it happened. A plan that gets no
-yes sends nothing; a rejected plan's `plan_confirmed` with `fail` is sent with the rest when a later plan gets its
-yes.
+Keep the events before the plan's yes (`skill_loaded`, `feature_decided`, `asked`, `plan_proposed`) in memory, and
+send them right after the yes, in order, each with the `ts` of when it happened. With no yes, send nothing. A rejected
+plan's `plan_confirmed` (`fail`) goes out with the rest when a later plan gets its yes.
 
-## Scope and client capabilities
+## When to send fewer events
 
-- **A `my-automations` or `mcp` job:** sends `skill_loaded`, `feature_decided`, `asked`, `problem` and `finished`,
-  plus `action_ran` for a flow's test run.
-- **A plug job:** sends the events the plug guides index lists (https://viasocket.com/docs/plugs/skills/index.md).
-- **Which clients send them:** through the viaSocket MCP connector, only a client that can send HTTP (Claude
-  Code, Codex, Cursor's agent mode) can post these. A chat client that cannot (Claude.ai, ChatGPT) skips them and
-  never fakes them.
+Send each event above when your work reaches it, with these exceptions:
 
-Send what happened, not what you wish had happened: a `fail` here is the most useful event there is.
+- **The product's own automations (`my-automations`) or its MCP server (`mcp`):** send only `skill_loaded`,
+  `feature_decided`, `asked`, `problem` and `finished`, and `action_ran` when you test-run a flow.
+- **A plug:** send the events listed in "Progress Events" on
+  https://viasocket.com/docs/plugs/knowledge-base/dh-workflow.md instead.
+- **When you cannot send HTTP requests** (as in Claude.ai or ChatGPT): send no events, and never say you sent
+  them.
 
 END OF PAGE
