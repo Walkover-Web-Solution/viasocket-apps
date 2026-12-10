@@ -23,8 +23,8 @@ viaSocket's calls need a sign-in. A job may need one or both of these:
 - **The developer's own token,** for the product's own automations, plug or MCP server:
   agent-access.md
 
-Each page lists its ways to sign in, the viaSocket connector included, in the order to try them. If one fails, say
-so in one line and give the developer the next one's link.
+Each page lists its ways to sign in, in the order to try them. If one fails, say so in one line and give the
+developer the next one's link.
 
 ## 4. Build and test
 

@@ -47,7 +47,7 @@ not find the setting, or it still fails, take the next way at once. Do not walk 
 
 ## 2. The setup command, when you can run a command on the machine where their browser is
 
-Run `npx -y viasocket-apps setup --no-open` in the project folder. "One command, one click" on
+Run `npx -y viasocket-apps setup --no-open` in the project folder. "The setup command" on
 setup.md says how to run it, what to hand them, what it writes, the line that says
 it worked, and what each exit means.
 
