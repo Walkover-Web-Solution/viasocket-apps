@@ -26,7 +26,7 @@ Its sign-in ends in a browser on the computer that runs it, so run it there, nev
 Node.js 20+. In the project folder, in the background if your environment waits for commands to finish:
 
 ```bash
-npx -y viasocket-apps@0.21.3 setup --no-open
+npx -y viasocket-apps@0.21.4 setup --no-open
 ```
 
 It prints a sign-in link. Send it to the developer, then wait (it lasts five minutes):
@@ -40,7 +40,7 @@ the workspace has no embed project, it makes one named after the folder. It neve
 you: check `.env` by its key names, never its values.
 
 When `.env` already has a working `VIASOCKET_AGENT_TOKEN`, it skips the sign-in and uses that token's workspace. To
-switch workspace, run `npx -y viasocket-apps@0.21.3 login --no-open` first.
+switch workspace, run `npx -y viasocket-apps@0.21.4 login --no-open` first.
 
 When it stops without the keys, it says why:
 

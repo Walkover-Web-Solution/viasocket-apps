@@ -25,7 +25,7 @@ developer's browser can reach. A cloud sandbox's `127.0.0.1` is not reachable, s
 project folder, run:
 
 ```bash
-npx -y viasocket-apps@0.21.3 connect <app_slug> --user apps-api-test-user --no-open
+npx -y viasocket-apps@0.21.4 connect <app_slug> --user apps-api-test-user --no-open
 ```
 
 - It prints the URL of a one-button page on `127.0.0.1`. With `--no-open` it never opens a browser itself.
