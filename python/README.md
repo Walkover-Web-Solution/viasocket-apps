@@ -45,6 +45,14 @@ viasocket = ViaSocket(
 )
 ```
 
+## Examples
+
+Full projects you can run and fork, in [viasocket-examples](https://github.com/amgaurav5/viasocket-examples):
+a [LangChain meeting-notes agent](https://github.com/amgaurav5/viasocket-examples/tree/main/langchain-meeting-notes)
+(notes to Google Sheets rows and a Slack summary), a [CrewAI deal-desk crew](https://github.com/amgaurav5/viasocket-examples/tree/main/crewai-deal-desk)
+(HubSpot plus Slack), and [quickstarts](https://github.com/amgaurav5/viasocket-examples/tree/main/python-quickstarts) for the
+OpenAI Agents SDK, Pydantic AI, LlamaIndex, Haystack and Google ADK.
+
 ## LangChain
 
 ```python

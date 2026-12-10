@@ -284,6 +284,12 @@ that user's own connection. Slack's Send Message, Google Sheets' Add New Row, Hu
 any of 2,300+ apps, no connector code and no OAuth on your side. The tools are plain JSON Schema, so
 any agent framework takes them; LangChain and the Vercel AI SDK have ready wrappers.
 
+**Example projects** you can run and fork: a [Next.js chat app on the Vercel AI SDK](https://github.com/amgaurav5/viasocket-examples/tree/main/nextjs-ai-sdk-chat)
+(with a Deploy to Vercel button), a [LangChain meeting-notes agent](https://github.com/amgaurav5/viasocket-examples/tree/main/langchain-meeting-notes),
+a [CrewAI deal-desk crew](https://github.com/amgaurav5/viasocket-examples/tree/main/crewai-deal-desk) and
+[Python quickstarts](https://github.com/amgaurav5/viasocket-examples/tree/main/python-quickstarts) for five more frameworks,
+all in [viasocket-examples](https://github.com/amgaurav5/viasocket-examples).
+
 ### Try it in 5 minutes
 
 No frontend needed: you are the end user, and the terminal connects your own Slack.
