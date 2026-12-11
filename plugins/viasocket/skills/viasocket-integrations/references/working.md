@@ -23,14 +23,14 @@ viaSocket's calls need a sign-in. A job may need one or both of these:
 - **The developer's own token,** for the product's own automations, plug or MCP server:
   agent-access.md
 
-Each page lists its ways to sign in, the viaSocket connector included, in the order to try them. If one fails, say
-so in one line and give the developer the next one's link.
+Each page lists its ways to sign in, in the order to try them. If one fails, say so in one line and give the
+developer the next one's link.
 
 ## 4. Build and test
 
 - Run each call once on a real account and code from the real response. Test sends and writes on a test target.
 - A flow or code that never ran is UNTESTED. Do not switch it on, deploy it or call it done.
-- Before the report, run `npx -y viasocket-apps@0.21.3 check <folder>` and fix every FAIL.
+- Before the report, run `npx -y viasocket-apps@0.21.4 check <folder>` and fix every FAIL.
 
 ## 5. The report
 

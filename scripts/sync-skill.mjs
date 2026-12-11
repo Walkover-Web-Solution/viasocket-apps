@@ -24,6 +24,9 @@
 //   - Everything about progress events or problem reports is removed (the sentence on the root page, the whole
 //     item or paragraph on a reference page), and a closing section says the plugin sends neither.
 //   - It carries no skill version, so it changes only when a page's own text or a pinned version does.
+//   - It has no sign-in done by a command in a terminal (`setup`, `login`, the sign-in `mcp` does by itself). That
+//     sign-in is for an agent with a terminal and no viaSocket MCP server. The plugin ships the server, which carries
+//     the sign-in, so the product's keys come from the keys page and the developer's token from the server or a paste.
 // The plugin copy is rewritten only with --plugin, by a person, never by the scheduled sync. The Claude directory
 // checks and reviews every version of the plugin, and a page reworded on viasocket.com can turn a version it
 // accepted into one it refuses (1.0.8 and 1.0.9 were refused that way, for the setup page as rewritten on
@@ -148,7 +151,8 @@ const withoutSends = (lines) => {
 const wrap = (line) => {
   const lead = line.match(/^\s*(?:(?:[-*]|\d+\.)\s+)?/)[0]
   const indent = ' '.repeat(lead.length)
-  const [first, ...words] = line.slice(lead.length).split(' ')
+  // A code span stays on one line: a break inside it would change what it says.
+  const [first, ...words] = line.slice(lead.length).match(/(?:[^\s`]|`[^`]*`)+/g) ?? ['']
   const out = []
   let current = lead + first
   for (const word of words) {
@@ -232,6 +236,120 @@ const withoutSendBlocks = (body, isRoot) => {
   return out.filter((line) => !SENDS.test(line))
 }
 
+// Each paragraph or list item outside a code block, joined into one line, goes through `edit`; one that changed is
+// wrapped again (a block that was one line stays one line).
+const rewriteBlocks = (text, edit) => {
+  const body = text.split('\n')
+  const out = []
+  for (let i = 0; i < body.length; ) {
+    if (/^\s*```/.test(body[i])) {
+      let j = i + 1
+      while (j < body.length && !/^\s*```/.test(body[j])) j++
+      out.push(...body.slice(i, j + 1))
+      i = j + 1
+      continue
+    }
+    if (!body[i].trim()) {
+      out.push(body[i])
+      i++
+      continue
+    }
+    let j = i + 1
+    while (j < body.length && body[j].trim() && !LIST_ITEM.test(body[j]) && !/^\s*(?:#|```)/.test(body[j])) j++
+    const block = body.slice(i, j)
+    const flat = block.map((line, k) => (k ? line.trim() : line.trimEnd())).join(' ')
+    const next = edit(flat)
+    if (next === flat) out.push(...block)
+    else if (next.trim()) out.push(...(block.length === 1 && (flat.length > WIDTH || next.length <= WIDTH) ? [next] : wrap(next)))
+    i = j
+  }
+  return out.join('\n')
+}
+
+// The sign-in a command does in a terminal, which the plugin copy leaves out. Whole sections first, then sentences:
+// [what to find, what to put]. Every entry must match, so a page reworded on the web stops the sync here instead of
+// shipping a half-edited page; then update the entry.
+const TOKEN_PASTE = 'Use it when you cannot add or use an MCP server, or when a command or the product\'s own code reads the token from `.env`.'
+const NO_TERMINAL_LOGIN = {
+  setup: {
+    sections: [
+      [
+        /^## 1\. Get the keys\n[\s\S]*?^### The keys page\n\n([\s\S]*?)(?=^##+ )/m,
+        (m, keysPage) =>
+          `## 1. Get the keys\n\nWhen the three are already in \`.env\`, go to step 2. Otherwise the developer copies them from the keys page.\n${keysPage}`,
+      ],
+    ],
+  },
+  'agent-access': {
+    sections: [[/^## 2\. The setup command[^\n]*\n[\s\S]*?(?=^## 3\. )/m, '']],
+    sentences: [
+      [/; 2\. The setup command, when you can run a command on the machine where their browser is; 3\. A token/, '; 2. A token'],
+      [/Using the token \(ways 2 and 3\)/g, 'Using the token'],
+      [/the three ways to the token/, 'the two ways to the token'],
+      [/ The setup command \(way 2\) writes the token beside the product's keys\./, ''],
+      [
+        / Take way 2 when you can run a command on the machine where their browser is\. With only the connector, use its own sign-in below\./,
+        " Use the connector's own sign-in below.",
+      ],
+      [/If you have no viaSocket tools and cannot run the setup command \(way 2\), add/, 'If you have no viaSocket tools, add'],
+      [/^## 3\. A token they paste/, '## 2. A token they paste'],
+      [/Use it when you can neither run a command nor add or use an MCP server\./, TOKEN_PASTE],
+      [
+        / The setup command gets its token through the viaSocket MCP's own sign-in instead\. Whether that token expires, and whether Regenerate ends it, is not confirmed\./,
+        '',
+      ],
+      [/\bway 3\b/g, 'way 2'],
+    ],
+  },
+  mcp: {
+    sentences: [
+      [/^- \*\*With a terminal:\*\* the command signs the developer in when .*It never prints a secret\.$/, ''],
+      [
+        /\*\*Signed in only through the viaSocket MCP server:\*\* mint the token with its/,
+        "**The token it runs with:** mint it with the viaSocket MCP server's",
+      ],
+      [/( to run in it as the one thing to do), then the link it prints\./, '$1.'],
+    ],
+  },
+  'own-oauth-app': {
+    sentences: [
+      [
+        /on a 401 or 498 it says to run `npx (?:-y )?viasocket-apps(?:@[\d.]+)? login` again\./,
+        'on a 401 or 498 the token in `.env` is missing or no longer works, so get it again as agent-access.md says.',
+      ],
+    ],
+  },
+  plugs: { sentences: [[/"Using the token \(ways 2 and 3\)"/, '"Using the token"']] },
+}
+// Nothing about that sign-in may be left on any page of the plugin copy.
+const TERMINAL_LOGIN = /\bsetup command\b|viasocket-apps(?:@[\d.]+)? (?:setup|login)\b|\bways 2 and 3\b/i
+
+const withoutTerminalLogin = (text, name, label) => {
+  const rules = NO_TERMINAL_LOGIN[name]
+  let s = text
+  if (rules) {
+    for (const [find, put] of rules.sections ?? []) {
+      if (!find.test(s)) throw new Error(`${label}: ${find} is gone; update NO_TERMINAL_LOGIN`)
+      s = s.replace(find, put)
+    }
+    const matched = new Set()
+    s = rewriteBlocks(s, (flat) => {
+      let next = flat
+      for (const [find, put] of rules.sentences ?? []) {
+        const after = next.replace(find, put)
+        if (after !== next) matched.add(find)
+        next = after
+      }
+      return next
+    })
+    for (const [find] of rules.sentences ?? []) {
+      if (!matched.has(find)) throw new Error(`${label}: ${find} is gone; update NO_TERMINAL_LOGIN`)
+    }
+  }
+  if (TERMINAL_LOGIN.test(s)) throw new Error(`${label}: a sign-in by command is left in the plugin copy`)
+  return s
+}
+
 // name: null for the root page, else the reference page's name. names: the reference pages the plugin ships.
 const toPluginCopy = (text, name, names, pins) => {
   const isRoot = name === null
@@ -243,6 +361,10 @@ const toPluginCopy = (text, name, names, pins) => {
     if (!s.startsWith('---\n') || end < 0) throw new Error('SKILL.md: no front matter')
     // No skill version in this copy: it would change the file, and so the plugin's version, on every sync.
     frontMatter = s.slice(0, end + 5).replace(/^\s*version: '[^']*'\n/m, '')
+    // The commands' own sign-in is not in this copy, so the host is named for the server alone.
+    const host = /\(the sign-in behind the commands,\s+and the viaSocket MCP server\)/
+    if (!host.test(frontMatter)) throw new Error('SKILL.md: the line on connect.viasocket.com is gone; update toPluginCopy')
+    frontMatter = frontMatter.replace(host, '(the viaSocket MCP server)')
     s = s.slice(end + 5)
   }
   const body = s
@@ -268,6 +390,7 @@ const toPluginCopy = (text, name, names, pins) => {
   s = s
     .replace(/\b(npx (?:-y )?|npm install )viasocket-apps(?![\w@-])/g, `$1viasocket-apps@${pins.npm}`)
     .replace(/\bpip install viasocket(?![\w=-])/g, `pip install viasocket==${pins.pypi}`)
+  s = withoutTerminalLogin(s, name, label)
 
   s = frontMatter + s.replace(/\n{3,}/g, '\n\n').replace(/\n+$/, '\n')
   if (SENDS.test(s)) throw new Error(`${label}: a line about a send is left in the plugin copy`)

@@ -22,10 +22,10 @@ https://viasocket.com/docs/plugs/skills/index.md
 
 ## Without the viaSocket MCP server
 
-The guides make their calls through the viaSocket MCP. With the token instead, send it as "Using the token (ways 2
-and 3)" on agent-access.md says, and make the same calls yourself, as "Calling it"
-on https://viasocket.com/docs/plugs/knowledge-base/dh-agent-api.md says. The guide says when to call each tool,
-with the MCP or without it. Without it, these tools become:
+The guides make their calls through the viaSocket MCP. With the token instead, send it as "Using the token" on
+agent-access.md says, and make the same calls yourself, as "Calling it" on
+https://viasocket.com/docs/plugs/knowledge-base/dh-agent-api.md says. The guide says when to call each tool, with the
+MCP or without it. Without it, these tools become:
 
 - **The list tools:** the reads in "Other calls" on that dh-agent-api.md page.
 

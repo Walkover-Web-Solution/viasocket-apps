@@ -2,7 +2,7 @@
 
 Back to the skill: ../SKILL.md
 
-Contents: 1. The viaSocket MCP server, already signed in; 2. The setup command, when you can run a command on the machine where their browser is; 3. A token they paste, for every other agent; Using the token (ways 2 and 3); Rules for the token; Which workspace
+Contents: 1. The viaSocket MCP server, already signed in; 2. A token they paste, for every other agent; Using the token; Rules for the token; Which workspace
 
 `VIASOCKET_AGENT_TOKEN` is the developer's own viaSocket token. It signs what belongs to the product itself rather
 than to one of its end users: the product's own automations (my-automations.md),
@@ -10,9 +10,8 @@ its MCP server (mcp.md) and its plug (plugs.md).
 Calls for the end users never carry it. The product's keys (setup.md) sign those,
 and the keys do not work in the token's place.
 
-This page holds the three ways to the token, in the order to try them, and how to check each one, how calls carry the
-token, its rules, and which workspace it belongs to. The setup command (way 2) writes the token beside the product's
-keys. What to do when a way fails is "3. Sign in" on working.md.
+This page holds the two ways to the token, in the order to try them, and how to check each one, how calls carry the
+token, its rules, and which workspace it belongs to. What to do when a way fails is "3. Sign in" on working.md.
 
 ## 1. The viaSocket MCP server, already signed in
 
@@ -26,9 +25,8 @@ plugs.md.
 
 Check you are in with `get_org_details_by_token`: it answers `data.org.id`. An error that says to sign in, or an empty
 answer, means the connector's sign-in lapsed. Say in one line that the sign-in needs doing again, without explaining
-connectors. Take way 2 when you can run a command on the machine where their browser is. With only the connector, use
-its own sign-in below. Check again before every write: a sign-in can end in the middle of a job, and the flow helpers
-then answer empty lists instead of an error.
+connectors. Use the connector's own sign-in below. Check again before every write: a sign-in can end in the middle of
+a job, and the flow helpers then answer empty lists instead of an error.
 
 **The connector's own sign-in.** If its tools answer that they need a sign-in, hand them this one thing to do, then
 wait. Put the exact link to your own client's connector settings in place of `<link>` (Claude.ai:
@@ -36,8 +34,8 @@ https://claude.ai/settings/connectors):
 
 > Open <link>, click **Connect** (or **Reconnect**) next to viaSocket, sign in, and tell me when it's done.
 
-If you have no viaSocket tools and cannot run the setup command (way 2), add `https://connect.viasocket.com/mcp` as
-an MCP server when your client lets you do that yourself. When only they can, ask once, then wait:
+If you have no viaSocket tools, add `https://connect.viasocket.com/mcp` as an MCP server when your client lets you do
+that yourself. When only they can, ask once, then wait:
 
 > Open <link>, add a custom connector with the address https://connect.viasocket.com/mcp, sign in when it asks, and
 > tell me when it's done.
@@ -45,15 +43,10 @@ an MCP server when your client lets you do that yourself. When only they can, as
 When they say it is done, call `get_org_details_by_token`: the call confirms the sign-in, not the person. If they do
 not find the setting, or it still fails, take the next way at once. Do not walk them through their client.
 
-## 2. The setup command, when you can run a command on the machine where their browser is
+## 2. A token they paste, for every other agent
 
-Run `npx -y viasocket-apps@0.21.3 setup --no-open` in the project folder. "One command, one click" on
-setup.md says how to run it, what to hand them, what it writes, the line that says
-it worked, and what each exit means.
-
-## 3. A token they paste, for every other agent
-
-Use it when you can neither run a command nor add or use an MCP server. Ask once, then wait:
+Use it when you cannot add or use an MCP server, or when a command or the product's own code reads the token from
+`.env`. Ask once, then wait:
 
 > Open https://flow.viasocket.com/agent-access, sign in (or sign up), click **Copy**, and paste it into
 > <the exact place>. Tell me when done.
@@ -65,7 +58,7 @@ When they can open neither `.env` nor the builder's secret settings, they paste 
 only where your calls read it, and never repeat it. Once the job is done, tell them in one line that **Regenerate**
 on the same page replaces it.
 
-## Using the token (ways 2 and 3)
+## Using the token
 
 It is the developer's own token for that workspace, and it acts as them. Send it on every viaSocket call as a header,
 exactly as it is:
@@ -89,13 +82,12 @@ and never guess.
 ## Rules for the token
 
 - It lives in `.env` or the agent's secret store, read at run time. It never goes in code, a committed file, a tool
-  definition, a log or a report. It never goes in a chat message either, except the one paste of way 3 in a chat.
+  definition, a log or a report. It never goes in a chat message either, except the one paste of way 2 in a chat.
   Never print it, even masked.
 - Never put it in a flow step, an action's `inputData` or a plug's code: those run on viaSocket and would carry it.
-- The token page (way 3) holds one token per person and workspace, and it never expires. Copying it again gives the
+- The token page (way 2) holds one token per person and workspace, and it never expires. Copying it again gives the
   same token. If it may have leaked, they click **Regenerate** there, and every agent holding the old one stops
-  working. The setup command gets its token through the viaSocket MCP's own sign-in instead. Whether that token
-  expires, and whether Regenerate ends it, is not confirmed.
+  working.
 
 ## Which workspace
 

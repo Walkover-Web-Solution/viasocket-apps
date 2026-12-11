@@ -82,8 +82,9 @@ happens during a task is listed here in full.
 `skills/viasocket-integrations/` is written by `scripts/sync-skill.mjs` at the root of this repository and is never
 edited by hand. The sync takes the pages of the skill viaSocket serves, leaves out the two about progress events
 and problem reports, removes every other mention of them, points the links between pages at the shipped files,
-names the newest published version of each viaSocket package in the commands, and adds the section that says the
-plugin sends nothing. When a page's text or a package version changes, the sync rewrites the copy and raises the
+names the newest published version of each viaSocket package in the commands, takes out the sign-in a command does
+in a terminal (the plugin's connector carries the sign-in), and adds the section that says the plugin sends
+nothing. When a page's text or a package version changes, the sync rewrites the copy and raises the
 plugin's version in [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json), so each change is reviewed before
 it reaches you.
 

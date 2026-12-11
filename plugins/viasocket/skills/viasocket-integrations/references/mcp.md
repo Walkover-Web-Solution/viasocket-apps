@@ -36,20 +36,16 @@ product has no OAuth yet").
 the server from it, keeps the ids of what it made, and tests the URL:
 
 ```bash
-npx -y viasocket-apps@0.21.3 mcp --no-open
+npx -y viasocket-apps@0.21.4 mcp --no-open
 ```
 
-- **With a terminal:** the command signs the developer in when `.env` has neither a working `VIASOCKET_MCP_TOKEN`
-  nor a working `VIASOCKET_AGENT_TOKEN`. It prints a sign-in link, the same one click as the setup command. Give it
-  to the developer as the one thing to do: "Sign in here: <link>, pick your workspace, click **Allow**". The command
-  then mints `VIASOCKET_MCP_TOKEN` into `.env`. It never prints a secret.
-- **Signed in only through the viaSocket MCP server:** mint the token with its `call_any_read_api_of_viasocket` tool
+- **The token it runs with:** mint it with the viaSocket MCP server's `call_any_read_api_of_viasocket` tool
   (`GET https://flow-api.viasocket.com/mcp/agent-token`, `Authorization` empty). Write `data.token` to `.env` as
   `VIASOCKET_MCP_TOKEN` without echoing it, and run the command. The command uses that token while it works (24
   hours). The connector cannot call `mcp.viasocket.com` itself.
 - **No terminal at all (a chat):** write `viasocket.mcp.json` into the product's repo. Give the developer
-  `npx -y viasocket-apps@0.21.3 mcp --no-open` to run in it as the one thing to do, then the link it prints. When they say
-  it ran, read `viasocket.mcp.ids.json` and what the command printed.
+  `npx -y viasocket-apps@0.21.4 mcp --no-open` to run in it as the one thing to do. When they say it ran, read
+  `viasocket.mcp.ids.json` and what the command printed.
 
 ## 1. Decide, then get a yes
 
@@ -214,7 +210,7 @@ and nothing else changes for its users:
      token. Add `outputSchema` when the answer has a fixed shape.
    - **A skill's `content`** can be inline markdown, or a `file` next to the definition.
 
-2. **Run the command.** First run `npx -y viasocket-apps@0.21.3 mcp --dry-run --no-open`. It checks the file, says what is
+2. **Run the command.** First run `npx -y viasocket-apps@0.21.4 mcp --dry-run --no-open`. It checks the file, says what is
    wrong by key, and sends nothing. Then the command itself creates the server, its tools, skills and prompts. On a
    rerun it updates them in place and removes what the file no longer lists. The ids of everything it made go to
    `viasocket.mcp.ids.json`. Commit that file: it holds no secret, and it is what makes a rerun update instead of
@@ -222,7 +218,7 @@ and nothing else changes for its users:
    found. On a login server it reports a 401 without a token, which is right.
 
 3. **Test one tool as a client:**
-   `npx -y viasocket-apps@0.21.3 mcp --no-open --call list_tasks --args '{"completed":false}'`. On a login server add
+   `npx -y viasocket-apps@0.21.4 mcp --no-open --call list_tasks --args '{"completed":false}'`. On a login server add
    `--token <a token the validationUrl accepts>`: a key, or a token the product issued for a test user. With a
    password login, sign in as a test user through the product's own login endpoint, such as `POST /auth/login`, and
    pass the token it answers. The answer is what the product's API returned. A tool that fails answers a text that
