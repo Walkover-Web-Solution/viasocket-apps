@@ -60,12 +60,13 @@ happens during a task is listed here in full.
   pages allow: no other command, no send you did not agree to, no other host.
 - **Runs no viaSocket package and no viaSocket command.** The plugin does not use the `viasocket-apps` npm package
   or the `viasocket` PyPI package. In your project, and only as part of a plan you agreed to, Claude may make an
-  HTTP call a page shows and add two npm dependencies to your product: `jsonwebtoken` (your server signs tokens
-  with it) and `rtlayer-client` at an exact version (the browser side of answers over a websocket).
-- **Signs in through the connector.** Your viaSocket sign-in is the connector's own (OAuth 2.0). The three keys
-  your product's server needs (`VIASOCKET_ORG_ID`, `VIASOCKET_PROJECT_ID`, `VIASOCKET_EMBED_SECRET`) you copy from
-  viaSocket's keys page into your `.env`, or the connector writes the secret there in encrypted form. They are
-  sent only to viaSocket.
+  HTTP call a page shows and add one npm dependency to your server, `jsonwebtoken` (it signs tokens). Any other
+  dependency a page names, you add yourself.
+- **Signs in through the connector, and asks for no token.** Your viaSocket sign-in is the connector's own
+  (OAuth 2.0). The skill never asks you to copy or paste a viaSocket token, and work done as you (your own
+  automations, your product's MCP server, your project's settings) goes through the connector's tools. The three
+  keys your product's server needs (`VIASOCKET_ORG_ID`, `VIASOCKET_PROJECT_ID`, `VIASOCKET_EMBED_SECRET`) you copy
+  yourself from viaSocket's keys page into your `.env`. Your product's code sends them only to viaSocket.
 - **Calls viaSocket's API.** Calls go to `flow-api.viasocket.com`, `flow.sokt.io`, `flow.viasocket.com`,
   `plug-service.viasocket.com`, `mcp.viasocket.com` and `memory-api.viasocket.com`.
 - **Sends nothing to viaSocket for viaSocket's own use.** The plugin sends no usage or progress events and no
@@ -85,7 +86,7 @@ happens during a task is listed here in full.
 is never edited by hand. A person runs it; no scheduled job does. It takes the pages of the skill viaSocket serves
 and the guides they lead to, in their plain-HTTP form, and makes the copy self-contained: links between pages point
 at the shipped files, everything about the `viasocket-apps` package and its commands is taken out (the sign-in a
-command does in a terminal included), the pages about progress events and problem reports and every mention of them
+command does in a terminal included), the page for a token you paste gives way to the connector's sign-in, the pages about progress events and problem reports and every mention of them
 are left out, and so are the pages for other products (login and organisations, hosting). The guides for building
 a plug (a service listed as an app on viaSocket) are left out too, to keep the plugin under the directory's size
 limit; the connector's Developer Hub tools still work. It adds the section that

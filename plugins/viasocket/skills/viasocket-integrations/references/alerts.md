@@ -18,18 +18,18 @@ They are two keys under `config` in the embed project's settings: `alertWebhookU
 `webhookStepFail` for failed flows. Both may be the same address. A person can type them in the embed project's
 **Settings**, **Alerts** section.
 
-From code, with the developer's token (agent-access.md), read the project, add the
-two keys, and write the settings back whole: the write replaces all of them, so sending only the two keys would wipe
-the rest.
+Or make the change yourself, as the developer (agent-access.md, "Calls made as the developer"): read the project, add
+the two keys, and write the settings back whole: the write replaces all of them, so sending only the two keys would
+wipe the rest.
 
-```bash
-curl -s "https://flow-api.viasocket.com/projects/$VIASOCKET_PROJECT_ID" -H "Authorization: $VIASOCKET_AGENT_TOKEN"
+```
+GET https://flow-api.viasocket.com/projects/<VIASOCKET_PROJECT_ID>
 ```
 
-```bash
-curl -s -X PUT "https://flow-api.viasocket.com/orgs/$VIASOCKET_ORG_ID/projects/$VIASOCKET_PROJECT_ID" \
-  -H "Authorization: $VIASOCKET_AGENT_TOKEN" -H "Content-Type: application/json" \
-  -d '{ "title": "<data.title, as it came>", "settings": <data.settings, with config.alertWebhookUrl and config.webhookStepFail set> }'
+```
+PUT https://flow-api.viasocket.com/orgs/<VIASOCKET_ORG_ID>/projects/<VIASOCKET_PROJECT_ID>
+
+{ "title": "<data.title, as it came>", "settings": <data.settings, with config.alertWebhookUrl and config.webhookStepFail set> }
 ```
 
 The answer carries the saved `settings`. `null` or an empty string turns an alert off. `alertWebhookUrl` must be an

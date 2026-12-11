@@ -1,96 +1,51 @@
-# The developer's token
+# The developer's sign-in
 
 Back to the skill: ../SKILL.md
 
-Contents: 1. The viaSocket MCP server, already signed in; 2. A token they paste, for every other agent; Using the token; Rules for the token; Which workspace
+Contents: The viaSocket MCP server; Calls made as the developer; The MCP token; Which workspace
 
-`VIASOCKET_AGENT_TOKEN` is the developer's own viaSocket token. It signs what belongs to the product itself rather
-than to one of its end users: the product's own automations (my-automations.md) and
-its MCP server (docs/mcp-api-reference.md). Calls for the end users never carry it. The product's keys
-(setup.md) sign those, and the keys do not work in the token's place.
+Some work belongs to the product itself rather than to one of its end users: the product's own automations
+(my-automations.md), its MCP server (docs/mcp-api-reference.md) and its settings in viaSocket. That work is done as
+the developer. In this plugin the developer's sign-in is the viaSocket MCP server's own: its tools carry it. There is
+no token to copy, nothing to paste and nothing in `.env`. Never ask the developer for a viaSocket token or password.
 
-This page holds the two ways to the token, in the order to try them, and how to check each one, how calls carry the
-token, its rules, and which workspace it belongs to. What to do when a way fails is "3. Sign in" on working.md.
+Calls for the end users never use this sign-in. The product's keys (setup.md) sign those.
 
-## 1. The viaSocket MCP server, already signed in
+## The viaSocket MCP server
 
 It is connected when your tool list has `get_org_details_by_token` (a client may prefix the names, such as
-`mcp__viasocket__get_org_details_by_token`). Its tools carry the sign-in: nothing to paste, nothing in `.env`.
-
-The page of the work says which of its tools each call goes through:
-my-automations.md ("The calls").
+`mcp__viasocket__get_org_details_by_token`).
 
 Check you are in with `get_org_details_by_token`: it answers `data.org.id`. An error that says to sign in, or an empty
-answer, means the connector's sign-in lapsed. Say in one line that the sign-in needs doing again, without explaining
-connectors. Use the connector's own sign-in below. Check again before every write: a sign-in can end in the middle of
-a job, and the flow helpers then answer empty lists instead of an error.
-
-**The connector's own sign-in.** If its tools answer that they need a sign-in, hand them this one thing to do, then
-wait. Put the exact link to your own client's connector settings in place of `<link>` (Claude.ai:
+answer, means the sign-in lapsed. Say so in one line, without explaining connectors, and hand the developer this one
+thing to do, then wait. Put the exact link to your own client's connector settings in place of `<link>` (Claude.ai:
 https://claude.ai/settings/connectors):
 
 > Open <link>, click **Connect** (or **Reconnect**) next to viaSocket, sign in, and tell me when it's done.
 
-If you have no viaSocket tools, add `https://connect.viasocket.com/mcp` as an MCP server when your client lets you do
-that yourself. When only they can, ask once, then wait:
+When they say it is done, call `get_org_details_by_token` again: the call confirms the sign-in, not the person. If it
+still fails, say so and stop the part of the work that needs it. Do not walk them through their client. Check again
+before every write: a sign-in can end in the middle of a job, and the flow helpers then answer empty lists instead of
+an error.
 
-> Open <link>, add a custom connector with the address https://connect.viasocket.com/mcp, sign in when it asks, and
-> tell me when it's done.
+## Calls made as the developer
 
-When they say it is done, call `get_org_details_by_token`: the call confirms the sign-in, not the person. If they do
-not find the setting, or it still fails, take the next way at once. Do not walk them through their client.
+When a page says a call is made as the developer, make it through the MCP server: `call_any_read_api_of_viasocket`
+for a GET, `call_any_api_of_viasocket` for anything else, with `Authorization` left empty. The server adds the
+sign-in. Where the server has a tool of its own for the call, and the page names it, use that tool.
 
-## 2. A token they paste, for every other agent
+## The MCP token
 
-Use it when you cannot add or use an MCP server, or when the product's own code reads the token from `.env`. Ask once,
-then wait:
-
-> Open https://flow.viasocket.com/agent-access, sign in (or sign up), click **Copy**, and paste it into
-> <the exact place>. Tell me when done.
-
-`<the exact place>` is where your calls read it as `VIASOCKET_AGENT_TOKEN`: the project's `.env` or the builder's
-secret settings, named the way they see them. The page shows that one token and nothing else.
-
-When they can open neither `.env` nor the builder's secret settings, they paste it in the chat: keep the token
-only where your calls read it, and never repeat it. Once the job is done, tell them in one line that **Regenerate**
-on the same page replaces it.
-
-## Using the token
-
-It is the developer's own token for that workspace, and it acts as them. Send it on every viaSocket call as a header,
-exactly as it is:
-
-```
-Authorization: <VIASOCKET_AGENT_TOKEN>
-```
-
-Then check it once. The check also gives the org id. A shell does not read `.env` by itself, so load it first:
-
-```bash
-set -a; . ./.env; set +a
-curl -fsS https://flow-api.viasocket.com/oauth/v1/me -H "Authorization: $VIASOCKET_AGENT_TOKEN"
-```
-
-`200` with `data.user` (`id`, `name`, `email`) and `data.org` (`id`, the org id every Developer Hub URL needs, and
-`name`) means you are in. `401` means the token did not arrive as it is (a secret store that wraps values in quotes,
-a stray space), or it was pasted wrong, or it was revoked. Send the bare token. If it still fails, ask for it again,
-and never guess.
-
-## Rules for the token
-
-- It lives in `.env` or the agent's secret store, read at run time. It never goes in code, a committed file, a tool
-  definition, a log or a report. It never goes in a chat message either, except the one paste of way 2 in a chat.
-  Never print it, even masked.
-- Never put it in a flow step, an action's `inputData` or a plug's code: those run on viaSocket and would carry it.
-- The token page (way 2) holds one token per person and workspace, and it never expires. Copying it again gives the
-  same token. If it may have leaked, they click **Regenerate** there, and every agent holding the old one stops
-  working.
+The server cannot call `mcp.viasocket.com` itself. For the calls of docs/mcp-api-reference.md, mint a token with
+`call_any_read_api_of_viasocket` (`GET https://flow-api.viasocket.com/mcp/agent-token`, `Authorization` empty). It
+answers `data.token`, which lasts 24 hours and works only on `mcp.viasocket.com`. Send it as
+`Authorization: Bearer <token>`. Keep it out of every file, commit, log and report, never repeat it to the developer,
+and mint a new one on a 401.
 
 ## Which workspace
 
-The token belongs to one workspace. After a sign-in, it is the one they picked. On the token page, it is the one they
-last opened in viaSocket (the page asks only when it cannot tell). The check above names it. Every Developer Hub URL
-carries that org id. So do two of my-automations' calls after a flow is saved: every run, newest first; and
-pause/resume/delete, whose `<project_id>` is `proj<org_id>`. The other flow calls carry only the token.
+The sign-in belongs to one workspace: the one the developer picked when they connected viaSocket.
+`get_org_details_by_token` names it. Two of my-automations' calls carry that org id after a flow is saved: every run,
+newest first; and pause/resume/delete, whose `<project_id>` is `proj<org_id>`.
 
 END OF PAGE

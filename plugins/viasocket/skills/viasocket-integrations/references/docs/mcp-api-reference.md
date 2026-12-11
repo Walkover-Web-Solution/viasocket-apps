@@ -142,7 +142,7 @@ Send **one** of these headers:
 |---|---|---|
 | `proxy_auth_token` | A viaSocket user session token | The standard way. The token is resolved through viaSocket's identity service, and the user's **current company** becomes the org. |
 | `Authorization` | `Bearer <internal JWT>` | Used by viaSocket's internal services. The JWT is signed with viaSocket's internal secret and its payload holds `userId`, `orgId` and optionally `userName`, `orgName`, `meta`. External integrators normally do not have this. |
-| `Authorization` | `Bearer <MCP agent token>` | The same internal JWT, minted for **you** by viaSocket's API: `GET https://flow-api.viasocket.com/mcp/agent-token` with your viaSocket agent token (`VIASOCKET_AGENT_TOKEN`, bare in `Authorization`) answers `{ data: { token, token_type: "Bearer", expires_in: 86400, api, reference } }`. Valid 24 hours; store it with your other secrets (the viaSocket skill keeps it in `.env` as `VIASOCKET_MCP_TOKEN`) and fetch a new one on a 401. This is the way for coding agents and integrators. |
+| `Authorization` | `Bearer <MCP agent token>` | The same internal JWT, minted for **you** by viaSocket's API: `GET https://flow-api.viasocket.com/mcp/agent-token`, made as the developer (../agent-access.md, "The MCP token"), answers `{ data: { token, token_type: "Bearer", expires_in: 86400, api, reference } }`. Valid 24 hours; fetch a new one on a 401. This is the way for coding agents and integrators. |
 
 Rules:
 - If both headers are present, `Authorization: Bearer` is used and `proxy_auth_token` is ignored.

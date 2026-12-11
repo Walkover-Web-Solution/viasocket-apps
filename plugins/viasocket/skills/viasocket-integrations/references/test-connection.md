@@ -31,13 +31,13 @@ One click tests the token endpoint, the popup, the stored `auth_id` and the firs
 run commands at all (a builder), ask for this click once the button exists. Until then it is the one open item in
 the report.
 
-## 2. With the viaSocket connector or the agent token
+## 2. With the viaSocket connector
 
-With the developer's own token (agent-access.md), you can list the developer's connections and make a sign-in link:
-**List Connections** and **Create Connection Link** on my-automations.md. These connections belong to the developer,
-for their own automations, like any connection made on viaSocket's dashboard. The product's calls cannot use them,
-because those calls run as the test user, connected through section 1. Use them only to look at an app's real data.
-Never send the developer to the dashboard to connect for the product's test.
+Signed in as the developer (agent-access.md), you can list the developer's connections and make a sign-in link: **List
+Connections** and **Create Connection Link** on my-automations.md. These connections belong to the developer, for
+their own automations, like any connection made on viaSocket's dashboard. The product's calls cannot use them, because
+those calls run as the test user, connected through section 1. Use them only to look at an app's real data. Never send
+the developer to the dashboard to connect for the product's test.
 
 ## When the connection is there
 

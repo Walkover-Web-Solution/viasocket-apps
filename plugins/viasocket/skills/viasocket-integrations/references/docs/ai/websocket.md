@@ -16,7 +16,7 @@ const socketToken = await aiSocketToken(userId) // hand it to the browser
 { "token": "<rtlayer token>", "org_id": "<rtlayer org id>", "service_id": "<rtlayer service id>", "channel_prefix": "embedai_<project_id>_<n>_", "expires_in": "48h" }
 ```
 
-**2. Subscribe in the browser before sending** (`npm install rtlayer-client@1.6.2`), or early messages are lost — this is why the product picks the `thread_id`. One client per page; one listener per open thread, removed when the user leaves it. Messages are JSON strings.
+**2. Subscribe in the browser before sending** (with the `rtlayer-client` npm package, which the developer adds to the frontend's dependencies themselves), or early messages are lost — this is why the product picks the `thread_id`. One client per page; one listener per open thread, removed when the user leaves it. Messages are JSON strings.
 
 ```js
 import RTLayer from 'rtlayer-client'

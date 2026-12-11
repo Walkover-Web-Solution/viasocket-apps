@@ -398,7 +398,7 @@ const PLUGIN_EDITS = {
       ],
       [
         /^- \*\*Run only these for viaSocket:\*\*[\s\S]*?(?=^- \*\*)/m,
-        '- **Run only this for viaSocket:** a `curl` or `node` line a page shows. The code a page gives may need\n  `npm install jsonwebtoken` (the server signs tokens with it) or `npm install rtlayer-client` (the browser\n  side of references/docs/ai/websocket.md): install either only as part of a plan the developer said yes to.\n  Install no other package for viaSocket, run no viaSocket command, and never run a script downloaded from a URL.\n',
+        '- **Run only this for viaSocket:** a `curl` or `node` line a page shows, and `npm install jsonwebtoken` (the server\n  signs tokens with it) as part of a plan the developer said yes to. Any other dependency a page names, the\n  developer adds themselves. Install no other package, run no viaSocket command, and never run a script downloaded\n  from a URL.\n',
       ],
     ],
     sentences: [
@@ -718,6 +718,151 @@ const WITHOUT_PLUGS = {
   working: { sentences: [[/for the product's own automations, plug or MCP server:/, "for the product's own automations or MCP server:"]] },
 }
 
+// The plugin always has the viaSocket MCP server, so the developer's sign-in is the server's own. The copy has no
+// token to copy or paste, and no call that reads one from the developer's machine: those calls go through the server.
+// OWN_PAGES replaces a page whole; `guard` must still be on the web page, so a rewrite there is noticed.
+const OWN_PAGES = {
+  'agent-access': {
+    guard: /^## 1\. The viaSocket MCP server, already signed in$/m,
+    text: `# The developer's sign-in
+
+Back to the skill: ../SKILL.md
+
+Contents: The viaSocket MCP server; Calls made as the developer; The MCP token; Which workspace
+
+Some work belongs to the product itself rather than to one of its end users: the product's own automations
+(my-automations.md), its MCP server (docs/mcp-api-reference.md) and its settings in viaSocket. That work is done as
+the developer. In this plugin the developer's sign-in is the viaSocket MCP server's own: its tools carry it. There is
+no token to copy, nothing to paste and nothing in \`.env\`. Never ask the developer for a viaSocket token or password.
+
+Calls for the end users never use this sign-in. The product's keys (setup.md) sign those.
+
+## The viaSocket MCP server
+
+It is connected when your tool list has \`get_org_details_by_token\` (a client may prefix the names, such as
+\`mcp__viasocket__get_org_details_by_token\`).
+
+Check you are in with \`get_org_details_by_token\`: it answers \`data.org.id\`. An error that says to sign in, or an empty
+answer, means the sign-in lapsed. Say so in one line, without explaining connectors, and hand the developer this one
+thing to do, then wait. Put the exact link to your own client's connector settings in place of \`<link>\` (Claude.ai:
+https://claude.ai/settings/connectors):
+
+> Open <link>, click **Connect** (or **Reconnect**) next to viaSocket, sign in, and tell me when it's done.
+
+When they say it is done, call \`get_org_details_by_token\` again: the call confirms the sign-in, not the person. If it
+still fails, say so and stop the part of the work that needs it. Do not walk them through their client. Check again
+before every write: a sign-in can end in the middle of a job, and the flow helpers then answer empty lists instead of
+an error.
+
+## Calls made as the developer
+
+When a page says a call is made as the developer, make it through the MCP server: \`call_any_read_api_of_viasocket\`
+for a GET, \`call_any_api_of_viasocket\` for anything else, with \`Authorization\` left empty. The server adds the
+sign-in. Where the server has a tool of its own for the call, and the page names it, use that tool.
+
+## The MCP token
+
+The server cannot call \`mcp.viasocket.com\` itself. For the calls of docs/mcp-api-reference.md, mint a token with
+\`call_any_read_api_of_viasocket\` (\`GET https://flow-api.viasocket.com/mcp/agent-token\`, \`Authorization\` empty). It
+answers \`data.token\`, which lasts 24 hours and works only on \`mcp.viasocket.com\`. Send it as
+\`Authorization: Bearer <token>\`. Keep it out of every file, commit, log and report, never repeat it to the developer,
+and mint a new one on a 401.
+
+## Which workspace
+
+The sign-in belongs to one workspace: the one the developer picked when they connected viaSocket.
+\`get_org_details_by_token\` names it. Two of my-automations' calls carry that org id after a flow is saved: every run,
+newest first; and pause/resume/delete, whose \`<project_id>\` is \`proj<org_id>\`.
+`,
+  },
+}
+
+// These run after PLUGIN_EDITS, on its result.
+const AS_DEVELOPER = 'as the developer (agent-access.md, "Calls made as the developer")'
+const CONNECTOR_ONLY = {
+  'SKILL.md': {
+    sentences: [[/, except the one paste the sign-in step asks the developer for\./, '.']],
+  },
+  alerts: {
+    sections: [
+      [
+        /```bash\ncurl -s "https:\/\/flow-api\.viasocket\.com\/projects\/\$VIASOCKET_PROJECT_ID" -H "Authorization: \$VIASOCKET_AGENT_TOKEN"\n```/,
+        () => '```\nGET https://flow-api.viasocket.com/projects/<VIASOCKET_PROJECT_ID>\n```',
+      ],
+      [
+        /```bash\ncurl -s -X PUT "https:\/\/flow-api\.viasocket\.com\/orgs\/\$VIASOCKET_ORG_ID\/projects\/\$VIASOCKET_PROJECT_ID" \\\n\s+-H "Authorization: \$VIASOCKET_AGENT_TOKEN" -H "Content-Type: application\/json" \\\n\s+-d '(\{[^\n]*\})'\n```/,
+        (m, body) => `\`\`\`\nPUT https://flow-api.viasocket.com/orgs/<VIASOCKET_ORG_ID>/projects/<VIASOCKET_PROJECT_ID>\n\n${body}\n\`\`\``,
+      ],
+    ],
+    sentences: [[/From code, with the developer's token \(agent-access\.md\), read the project/, `Or make the change yourself, ${AS_DEVELOPER}: read the project`]],
+  },
+  'my-automations': {
+    sentences: [
+      [
+        /How the calls carry the developer's token \(`VIASOCKET_AGENT_TOKEN`, or the connector's own tools\), and the check that it works: agent-access\.md\./,
+        'The calls go through the viaSocket MCP server, signed in as the developer, and the check that it works is on agent-access.md.',
+      ],
+      [/the JSON body shown, and `Authorization: <VIASOCKET_AGENT_TOKEN>`\./, "the JSON body shown, and the developer's sign-in, which the MCP server adds."],
+      [/^Never put the agent token in a step, an `inputData` or a log\.$/, ''],
+      [/Before you conclude there is nothing, run the agent-access check\./, 'Before you conclude there is nothing, run the check on agent-access.md.'],
+    ],
+  },
+  'own-oauth-app': {
+    sections: [[/\n *Authorization: <VIASOCKET_AGENT_TOKEN>\n/, '\n']],
+    sentences: [
+      [/ and the developer's own token \(agent-access\.md\)\. A user's embed token is refused\./, `, ${AS_DEVELOPER}. A user's embed token is refused.`],
+      [/Without the two `\.env` values for that call, go to/, 'Without `VIASOCKET_PROJECT_ID` in `.env`, go to'],
+    ],
+  },
+  setup: {
+    sentences: [
+      [
+        / From code: `POST https:\/\/flow-api\.viasocket\.com\/projects\/<project id>\/secret` with the header `Authorization: \$VIASOCKET_AGENT_TOKEN`; the new secret is in `data\.secret`\./,
+        ' Only the developer does this: a call of yours would put the new secret in the chat.',
+      ],
+    ],
+  },
+  'test-connection': {
+    sentences: [
+      [/^## 2\. With the viaSocket connector or the agent token/, '## 2. With the viaSocket connector'],
+      [/^With the developer's own token \(agent-access\.md\), you can list/, 'Signed in as the developer (agent-access.md), you can list'],
+    ],
+  },
+  working: {
+    sentences: [
+      [/\*\*The developer's own token,\*\*/, "**The developer's own sign-in,**"],
+      [
+        /Each page lists its ways to sign in, in the order to try them\. If one fails, say so in one line and give the developer the next one's link\./,
+        'Each page says how. If a sign-in fails, say so in one line and stop the part of the work that needs it.',
+      ],
+    ],
+  },
+  'docs/mcp-api-reference': {
+    sentences: [
+      [
+        / with your viaSocket agent token \(`VIASOCKET_AGENT_TOKEN`, bare in `Authorization`\) answers/,
+        ', made as the developer (../agent-access.md, "The MCP token"), answers',
+      ],
+      [
+        /Valid 24 hours; store it with your other secrets \(the viaSocket skill keeps it in `\.env` as `VIASOCKET_MCP_TOKEN`\) and fetch a new one on a 401\./,
+        'Valid 24 hours; fetch a new one on a 401.',
+      ],
+    ],
+  },
+  'docs/ai/websocket': {
+    sentences: [
+      // The browser's websocket client is a small package few projects use. The developer adds it; the agent does not.
+      [/\(`npm install rtlayer-client`\)/, "(with the `rtlayer-client` npm package, which the developer adds to the frontend's dependencies themselves)"],
+    ],
+  },
+  'docs/form-renderer': {
+    // The directory's check reads the two names beside a web address as "downloads code and runs it".
+    sentences: [[/\*\*Never run a `visibilityCondition`\*\* \(`new Function`, `eval`\):/, '**Never run a `visibilityCondition` as code:**']],
+  },
+}
+// Nothing about a token the developer copies may be left on any page of the plugin copy.
+const PASTED_TOKEN = /VIASOCKET_AGENT_TOKEN|VIASOCKET_MCP_TOKEN|flow\.viasocket\.com\/agent-access|paste it in the chat|npm install rtlayer-client/
+
 const applyEdits = (text, rules, label) => {
   if (!rules) return text
   let s = text
@@ -775,9 +920,14 @@ const fileOf = (path) => {
 const relative = (from, to) => posix.relative(posix.dirname(from), to) || posix.basename(to)
 
 // file: where the page is shipped. files: every file the plugin ships.
-const toPluginCopy = (text, file, files, dropped, pins) => {
+const toPluginCopy = (text, file, files, dropped) => {
   const isRoot = file === 'SKILL.md'
   const key = isRoot ? file : file.slice(11, -3)
+  const own = isRoot ? null : OWN_PAGES[key]
+  if (own) {
+    if (!own.guard.test(text)) throw new Error(`${file}: the page changed on the web; update OWN_PAGES`)
+    return `${own.text}\nEND OF PAGE\n`
+  }
   let s = toHttpForm(text)
   let frontMatter = ''
   // A guide's own front matter names it as a skill on the web; here it is one page of this skill.
@@ -825,9 +975,9 @@ const toPluginCopy = (text, file, files, dropped, pins) => {
   s = s.replace(ELSEWHERE_LINK, (m) => relative(file, ELSEWHERE[m]))
 
   s = applyEdits(s, PLUGIN_EDITS[key], file)
+  s = applyEdits(s, CONNECTOR_ONLY[key], file)
   // A sample key written as a row of x: GitHub's push protection reads it as a real one and refuses the push.
   s = s.replace(/\b((?:sk|rk|pk)_(?:live|test)_)x{6,}/g, '$1…')
-  s = s.replace(/npm install rtlayer-client(?!@)/g, `npm install rtlayer-client@${pins.rtlayer}`)
   s = withoutMentions(s, PACKAGE, dropped)
 
   s = frontMatter + s.replace(/\n{3,}/g, '\n\n').replace(/\n+$/, '\n')
@@ -838,6 +988,7 @@ const toPluginCopy = (text, file, files, dropped, pins) => {
     ['another product', OTHER_PRODUCTS],
     ['a page the plugin leaves out', OTHER_PAGES],
     ['a guide on the web', STILL_ON_THE_WEB],
+    ['a token the developer copies', PASTED_TOKEN],
   ]) {
     if (pattern.test(s)) throw new Error(`${file}: a line about ${what} is left in the plugin copy: ${s.match(pattern)[0]}`)
   }
@@ -879,13 +1030,6 @@ const collectPluginPages = async (rootPage, skillPages) => {
   return raw
 }
 
-const latestOnNpm = async (name) => {
-  const res = await fetch(`https://registry.npmjs.org/${name}/latest`)
-  const version = res.ok ? (await res.json()).version : null
-  if (!/^\d+\.\d+\.\d+$/.test(version ?? '')) throw new Error(`${name}: no version from npm`)
-  return version
-}
-
 const main = async () => {
   const rootPage = await fetchSource('SKILL.md')
   const version = rootPage.match(/^\s*version: '([^']+)'/m)?.[1]
@@ -913,9 +1057,7 @@ const main = async () => {
     const raw = await collectPluginPages(rootPage, pages)
     const shipped = new Set(raw.keys())
     const dropped = []
-    // The one package a shipped page still installs is named with its version, so what is installed is what was read.
-    const pins = { rtlayer: await latestOnNpm('rtlayer-client') }
-    for (const [file, text] of raw) pluginFiles.set(file, toPluginCopy(text, file, shipped, dropped, pins))
+    for (const [file, text] of raw) pluginFiles.set(file, toPluginCopy(text, file, shipped, dropped))
     copies.push({ dir: pluginSkillDir, label: 'plugins/viasocket/skills', files: pluginFiles })
     if (process.env.SYNC_SHOW_DROPPED) console.log(`left out of the plugin copy:\n${dropped.map((d) => `  ~ ${d}`).join('\n')}`)
   }

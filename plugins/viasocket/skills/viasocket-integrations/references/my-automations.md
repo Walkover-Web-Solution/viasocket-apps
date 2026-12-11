@@ -24,15 +24,14 @@ The other two kinds of automation have their own pages. One per end user, on tha
 docs/automations.md. End users building their own: docs/embed.md. They
 never share a connection with this page: the developer's connections serve the product, never an end user.
 
-After the plan's yes, sign in as "3. Sign in" on working.md says. How the calls carry
-the developer's token (`VIASOCKET_AGENT_TOKEN`, or the connector's own tools), and the check that it works:
-agent-access.md. The three catalog reads below need no sign-in. Every other call
-does.
+After the plan's yes, sign in as "3. Sign in" on working.md says. The calls go through the viaSocket MCP server,
+signed in as the developer, and the check that it works is on agent-access.md. The three catalog reads below need no
+sign-in. Every other call does.
 
 ## The calls
 
-Fifteen calls. Each sends `Content-Type: application/json`, the JSON body shown, and
-`Authorization: <VIASOCKET_AGENT_TOKEN>`.
+Fifteen calls. Each sends `Content-Type: application/json`, the JSON body shown, and the developer's sign-in, which
+the MCP server adds.
 
 - **Through the MCP:** `call_any_api_of_viasocket` for a POST, `call_any_read_api_of_viasocket` for a GET, with
   `Authorization` empty.
@@ -120,10 +119,8 @@ Field docs and samples: `https://app.docstar.io/p/automations/llms.txt?collectio
 
 **An empty answer is not proof.** A `flow.sokt.io/func` call with a missing or wrong token still answers HTTP 200,
 with `{ "flows": [] }`, `{ "error": {} }` or `null`. List Actions sent `service_id` instead of `serviceId` gives
-`{ "actions": [] }`. Before you conclude there is nothing, run the agent-access check. Then confirm the id and its
-key spelling came from the right list call (`serviceId` for List Actions, `service_id` for List Triggers).
-
-Never put the agent token in a step, an `inputData` or a log.
+`{ "actions": [] }`. Before you conclude there is nothing, run the check on agent-access.md. Then confirm the id and
+its key spelling came from the right list call (`serviceId` for List Actions, `service_id` for List Triggers).
 
 ## One action now
 

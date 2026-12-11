@@ -32,11 +32,11 @@ name"). Never propose it, and never ask anyone to create an OAuth app.
 ## Steps
 
 1. **Read what is there.** Make this read with the `service_id` from the app's page ("Find what to call" on
-   actions-and-events.md) and the developer's own token (agent-access.md). A user's embed token is refused.
+   actions-and-events.md), as the developer (agent-access.md, "Calls made as the developer"). A user's embed token is
+   refused.
 
    ```
    GET https://flow-api.viasocket.com/projects/<VIASOCKET_PROJECT_ID>/oauth-apps/<service_id>
-   Authorization: <VIASOCKET_AGENT_TOKEN>
    ```
 
    - A 404 (`Sorry, Flow not found!`): no project has that `VIASOCKET_PROJECT_ID`.
@@ -46,7 +46,7 @@ name"). Never propose it, and never ask anyone to create an OAuth app.
    - `data.redirect_urls`: every redirect URL for step 3.
    - `data.app`: `null` when nothing is saved, else `{ id, service_id, client_id, secret_last4, updated_at }`.
 
-   Without the two `.env` values for that call, go to step 4's page. It shows the redirect URL.
+   Without `VIASOCKET_PROJECT_ID` in `.env`, go to step 4's page. It shows the redirect URL.
 
 2. **Plan, then a yes** (working.md, "2. Plan, then a yes"), in three lines: what
    the product's users will see (the consent screen with its OAuth app's name), the one thing the developer does in

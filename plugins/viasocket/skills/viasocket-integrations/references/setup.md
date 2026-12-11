@@ -55,9 +55,8 @@ An empty list from either means the keys work. A 401 means one of them is wrong.
 When the secret ends up anywhere but the server's environment (a chat, a screenshot, a commit, a log, a shared file),
 replace it:
 
-1. In viaSocket, open the embed project's **Settings**, then **Signing secret**, and click **Replace**. From code:
-   `POST https://flow-api.viasocket.com/projects/<project id>/secret` with the header
-   `Authorization: $VIASOCKET_AGENT_TOKEN`; the new secret is in `data.secret`.
+1. In viaSocket, open the embed project's **Settings**, then **Signing secret**, and click **Replace**. Only the
+   developer does this: a call of yours would put the new secret in the chat.
 2. Put the new secret in every server's `VIASOCKET_EMBED_SECRET` right away: tokens signed with the old one stop
    working at the next sign-in.
 

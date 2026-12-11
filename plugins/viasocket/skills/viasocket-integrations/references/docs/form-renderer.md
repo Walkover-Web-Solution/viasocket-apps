@@ -61,9 +61,9 @@ Slack "Send Message", trimmed to the blocks that show every rule:
 2. **Visible** = not `isHidden`, every `dependsOn` key has a value, and `visibilityCondition` is absent or true.
    Of the visible fields, show `help`, required and conditional ones (and every child of such a group), ones with a
    non-default value, and ones the user revealed; the rest go behind "More options".
-3. **Never run a `visibilityCondition`** (`new Function`, `eval`): it is the app author’s JavaScript, and would run
-   with your page’s or server’s rights. The engine’s `evalCondition` reads it as an expression over `context` only,
-   on every change; one it cannot read, or that throws, is false.
+3. **Never run a `visibilityCondition` as code:** it is the app author’s JavaScript, and would run with your page’s or
+   server’s rights. The engine’s `evalCondition` reads it as an expression over `context` only, on every change; one
+   it cannot read, or that throws, is false.
 4. **Only visible keys are sent.** A hidden branch’s value (Slack’s `delay_value` while `schedule_type` is
    `datetime`) can make the app reject the call.
 5. **A picker** is a `dropdown` or `multiselect` without `options`, or any block with `enableSearchApi` /
