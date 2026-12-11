@@ -149,7 +149,7 @@ build it and what it answers.
    return { closed: late.map((task) => task.title) }
    ```
 
-4. **Test:** `npx -y viasocket-apps@0.21.4 mcp --no-open --call run_code --args '{"code":"return (await api(\"GET\", \"/me\")).status"}'`
+4. **Test:** `npx -y viasocket-apps@0.21.3 mcp --no-open --call run_code --args '{"code":"return (await api(\"GET\", \"/me\")).status"}'`
    with `--token <a test user's token>` answers `{"result":200}`. Then post to the webhook without the key, and check
    that it refuses.
 

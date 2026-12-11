@@ -1,8 +1,10 @@
 // Rebuilds skills/viasocket-integrations/ from the skill's source files as viaSocket publishes them, so the
 // installed copy (what `npx skills add Walkover-Web-Solution/viasocket-apps` and skills.sh install) never drifts.
 //
-//   node scripts/sync-skill.mjs            rewrite the folder; exit 0
-//   node scripts/sync-skill.mjs --check    exit 1 when the folder differs from the published skill
+//   node scripts/sync-skill.mjs                     rewrite the folder; exit 0
+//   node scripts/sync-skill.mjs --check             exit 1 when the folder differs from the published skill
+//   node scripts/sync-skill.mjs --plugin            also rewrite the Claude plugin's copy and raise its version
+//   node scripts/sync-skill.mjs --check --plugin    also compare the Claude plugin's copy
 //
 // The source of each page is served as a static file, with its front matter and its `<!--sdk-->` / `<!--http-->`
 // variants (https://viasocket.com/docs/skill.md is the same page filled and in one form). The copy is the
@@ -22,8 +24,12 @@
 //   - Everything about progress events or problem reports is removed (the sentence on the root page, the whole
 //     item or paragraph on a reference page), and a closing section says the plugin sends neither.
 //   - It carries no skill version, so it changes only when a page's own text or a pinned version does.
-// Both copies are written and checked together, and the plugin's version in
-// plugins/viasocket/.claude-plugin/plugin.json is raised by one patch each time its copy changes.
+// The plugin copy is rewritten only with --plugin, by a person, never by the scheduled sync. The Claude directory
+// checks and reviews every version of the plugin, and a page reworded on viasocket.com can turn a version it
+// accepted into one it refuses (1.0.8 and 1.0.9 were refused that way, for the setup page as rewritten on
+// 2026-12-10). So the plugin keeps the text the directory accepted until someone refreshes it on purpose, reads
+// the directory's verdict on the new version, and fixes what it flags. With --plugin its version in
+// plugins/viasocket/.claude-plugin/plugin.json is raised by one patch when its copy changes.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -35,6 +41,7 @@ const outDir = join(root, 'skills', 'viasocket-integrations')
 const pluginManifest = join(root, 'plugins', 'viasocket', '.claude-plugin', 'plugin.json')
 const pluginSkillDir = join(root, 'plugins', 'viasocket', 'skills', 'viasocket-integrations')
 const check = process.argv.includes('--check')
+const withPlugin = process.argv.includes('--plugin')
 
 // What differs between a folder on disk and the pages just built: changed or missing pages, and stale ones.
 const diffDir = (dir, files) => {
@@ -302,20 +309,21 @@ const main = async () => {
   const files = new Map()
   files.set('SKILL.md', toInstalledCopy(rootPage, true, version))
   for (const [name, text] of pages) files.set(`references/${name}.md`, toInstalledCopy(text, false, version))
+  const copies = [{ dir: outDir, label: 'skills', files }]
+
   // The plugin ships every reference page but the two about sends. A source file that is only a pointer to its
   // published page is shipped as that page is now, so the plugin has it without a download.
-  const pins = await fetchPins()
-  const pluginNames = new Set([...names].filter((name) => !NOT_IN_PLUGIN.has(name)))
-  const pluginFiles = new Map([['SKILL.md', toPluginCopy(rootPage, null, pluginNames, pins)]])
-  for (const name of pluginNames) {
-    const text = POINTER.test(pages.get(name)) ? await fetchDocs(`skill/${name}.md`) : pages.get(name)
-    pluginFiles.set(`references/${name}.md`, toPluginCopy(text, name, pluginNames, pins))
+  const pluginFiles = new Map()
+  if (withPlugin) {
+    const pins = await fetchPins()
+    const pluginNames = new Set([...names].filter((name) => !NOT_IN_PLUGIN.has(name)))
+    pluginFiles.set('SKILL.md', toPluginCopy(rootPage, null, pluginNames, pins))
+    for (const name of pluginNames) {
+      const text = POINTER.test(pages.get(name)) ? await fetchDocs(`skill/${name}.md`) : pages.get(name)
+      pluginFiles.set(`references/${name}.md`, toPluginCopy(text, name, pluginNames, pins))
+    }
+    copies.push({ dir: pluginSkillDir, label: 'plugins/viasocket/skills', files: pluginFiles })
   }
-
-  const copies = [
-    { dir: outDir, label: 'skills', files },
-    { dir: pluginSkillDir, label: 'plugins/viasocket/skills', files: pluginFiles },
-  ]
 
   if (check) {
     const differing = []
@@ -335,7 +343,7 @@ const main = async () => {
   }
 
   // A plugin copy that already existed and now differs is a new release of the plugin; the first write is not.
-  const pluginDiff = diffDir(pluginSkillDir, pluginFiles)
+  const pluginDiff = withPlugin ? diffDir(pluginSkillDir, pluginFiles) : { changed: [], stale: [] }
   const pluginChanged = existsSync(pluginSkillDir) && (pluginDiff.changed.length > 0 || pluginDiff.stale.length > 0)
 
   for (const copy of copies) {
@@ -345,7 +353,11 @@ const main = async () => {
       writeFileSync(join(copy.dir, path), text)
     }
   }
-  console.log(`skill copy ${version}: ${files.size} files written, and ${pluginFiles.size} to the plugin`)
+  console.log(
+    withPlugin
+      ? `skill copy ${version}: ${files.size} files written, and ${pluginFiles.size} to the plugin`
+      : `skill copy ${version}: ${files.size} files written (the plugin's copy is left as it is: --plugin rewrites it)`
+  )
   if (pluginChanged && existsSync(pluginManifest)) console.log(`plugin version raised to ${bumpPluginVersion()}`)
 }
 

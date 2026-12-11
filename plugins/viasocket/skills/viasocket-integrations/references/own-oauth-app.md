@@ -35,12 +35,12 @@ name"). Never propose it, and never ask anyone to create an OAuth app.
    actions-and-events.md):
 
    ```bash
-   npx -y viasocket-apps@0.21.4 oauth-app <app_slug>
+   npx -y viasocket-apps@0.21.3 oauth-app <app_slug>
    ```
 
    It prints the redirect URL (viaSocket's, the same for every user) and what is saved. It also prints the names,
    never the values, of the `.env` variables that look like a client ID or secret, and, after `or by hand:`, the link
-   to step 4's page. It checks the sign-in too: on a 401 or 498 it says to run `npx -y viasocket-apps@0.21.4 login` again.
+   to step 4's page. It checks the sign-in too: on a 401 or 498 it says to run `npx -y viasocket-apps@0.21.3 login` again.
 
    You may have no command, or the package may answer `unknown option: oauth-app` (it is older than the command).
    Then make the same read with the `service_id` from the app's page and the developer's own token
@@ -79,7 +79,7 @@ name"). Never propose it, and never ask anyone to create an OAuth app.
    - **If you can run a command and step 1 listed both variable names:**
 
      ```bash
-     npx -y viasocket-apps@0.21.4 oauth-app <app_slug> --id-env <NAME OF THE CLIENT ID VARIABLE> --secret-env <NAME OF THE CLIENT SECRET VARIABLE>
+     npx -y viasocket-apps@0.21.3 oauth-app <app_slug> --id-env <NAME OF THE CLIENT ID VARIABLE> --secret-env <NAME OF THE CLIENT SECRET VARIABLE>
      ```
 
      You pass the names. The command reads the values, which the developer put in `.env` themselves.
@@ -96,7 +96,7 @@ name"). Never propose it, and never ask anyone to create an OAuth app.
    user who never connected this app (test-connection.md, with a `--user` of its own
    such as `oauth-app-test-user`). The proof is a consent screen that names their OAuth app. A refused sign-in names
    its cause: a redirect URL not added, a missing permission, or a wrong client secret. Until it is fixed, put
-   sign-ins back on viaSocket's OAuth app: `npx -y viasocket-apps@0.21.4 oauth-app <app_slug> --remove`.
+   sign-ins back on viaSocket's OAuth app: `npx -y viasocket-apps@0.21.3 oauth-app <app_slug> --remove`.
 6. **Report** (working.md, "5. The report"): the app, and whether the test sign-in
    showed their OAuth app's name, or **UNTESTED** with the test sign-in left to the developer.
 
