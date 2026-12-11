@@ -26,7 +26,7 @@ workspace has no embed project, the page shows **Create keys** first; when it ha
 
 ## 2. Use them on the server
 
-Copy the module of https://viasocket.com/docs/apps-api.md into the server. It reads the three keys from the
+Copy the module of docs/apps-api.md into the server. It reads the three keys from the
 environment and signs each call.
 Each call is for one end user, named by **`userId`**: the product's own id for that user, as a string. Keep it the
 same forever, never an email or a session id: everything viaSocket keeps for the user is stored under it (their

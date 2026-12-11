@@ -64,8 +64,7 @@ send the developer to the dashboard to connect for the product's test.
 1. **Find the `auth_id`.** With the product's own button, the product has already stored it. The command does not
    print it, so call
    `listConnections(<test user id>)`
-   and take the entry whose `service_id` is the app's (`serviceIdFor(<test user id>, <app_slug>)` gives it)<!--sdk-->
-   (`viasocket.user(<test user id>).serviceIdFor('<app_slug>')` gives it)<!--/sdk-->.
+   and take the entry whose `service_id` is the app's (`serviceIdFor(<test user id>, <app_slug>)` gives it).
    Its `id` is the `auth_id` (there is no `identifier` key).
 2. **Run each action once** against a test target (a test channel, a test row), the way the product will run it:
    actions-and-events.md, "Run an action". **Get each trigger's real event**

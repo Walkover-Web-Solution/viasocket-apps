@@ -21,7 +21,7 @@ each app's sign-in and tokens, and keeps every run under Automations at https://
 "Finished when" says what the report must show for either.
 
 The other two kinds of automation have their own pages. One per end user, on that user's own connections:
-https://viasocket.com/docs/automations.md. End users building their own: https://viasocket.com/docs/embed.md. They
+docs/automations.md. End users building their own: docs/embed.md. They
 never share a connection with this page: the developer's connections serve the product, never an end user.
 
 After the plan's yes, sign in as "3. Sign in" on working.md says. How the calls carry
@@ -177,7 +177,7 @@ Never put the agent token in a step, an `inputData` or a log.
      runs on each `POST https://flow.sokt.io/func/<script_id>`, one run per POST, and the caller gets the last
      step's return value. Anyone with that address can run the flow. So the product keeps the address on its server
      and sends a key of its own in a header (`X-Flow-Key`, a long random value in the product's `.env`). The steps
-     check it as "The steps" on https://viasocket.com/docs/automations.md says. With `runOncePerItem`, the trigger's
+     check it as "The steps" on docs/automations.md says. With `runOncePerItem`, the trigger's
      `transformCode` checks it instead. The per-item options (`runOncePerItem`, `arrayKey`, `transformCode`) are
      under "The trigger" there. The values the caller sends are at `context.req.body`. The test run of each action
      uses a value of the same shape.
@@ -206,7 +206,7 @@ is the org id the sign-in check answers. `<project_id>` is `proj<org_id>`. These
 A `plugin` trigger subscribes with the app and puts the flow live the moment Save Trigger answers, even before any
 step is saved. Pause (`2`) or delete (`0`) stops it. A cron runs in the workspace's timezone unless Save Trigger gets
 `timezone` ("Asia/Kolkata"). Save Trigger takes the same body as `setTrigger` on
-https://viasocket.com/docs/automations.md ("The trigger"). So a webhook trigger may also carry `transformCode` and
+docs/automations.md ("The trigger"). So a webhook trigger may also carry `transformCode` and
 `customResponse`. A run in the history list has the fields that page's "Run history" describes.
 
 **Edit** = Get Flow → change → Save Steps with every step. A step left out is deleted. If Get Flow answers
@@ -214,7 +214,7 @@ https://viasocket.com/docs/automations.md ("The trigger"). So a webhook trigger 
 
 ## Step code
 
-The rules are those of a flow built for a product (https://viasocket.com/docs/automations.md, "The steps"). Here
+The rules are those of a flow built for a product (docs/automations.md, "The steps"). Here
 `console.log` lines are markdown. **Every path a step reads is copied from a real answer.** `context.req.body.<path>`
 comes from the event Sample Event gave (for a webhook, the body you posted in the test).
 `context.res.<stepname>.<path>` comes from what Run Action answered for that step (its `return`). Always read with
@@ -222,7 +222,7 @@ comes from the event Sample Event gave (for a webhook, the body you posted in th
 
 A step that would call an app for every item of a list goes in a flow of its own instead: the per-item webhook of
 step 5 (`runOncePerItem: true`), whose steps handle one item. The product, or a step of the first flow, posts it the
-whole list. https://viasocket.com/docs/automations.md, "The steps", says why, how the runs are spaced and the 1000-item
+whole list. docs/automations.md, "The steps", says why, how the runs are spaced and the 1000-item
 limit. Each run reads its item at `context.req.body`: test by posting a list of one real item, map the paths from
 that item, and read the result in the run history, because the reply is only `Flow Queued`.
 

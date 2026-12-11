@@ -11,10 +11,10 @@ working.md says.
 
 ## The guides
 
-To build or change a plug, fetch the guide index raw, then the one guide its "Pick One" table names, and follow it:
+To build or change a plug, read the guide index shipped here, then the one guide its "Pick One" table names:
 
 ```
-https://viasocket.com/docs/plugs/skills/index.md
+docs/plugs/skills/index.md
 ```
 
 - **Reading needs no guide:** to list or inspect plugs, their actions, versions or analytics, use the MCP's list tools,
@@ -23,15 +23,14 @@ https://viasocket.com/docs/plugs/skills/index.md
 ## Without the viaSocket MCP server
 
 The guides make their calls through the viaSocket MCP. With the token instead, send it as "Using the token" on
-agent-access.md says, and make the same calls yourself, as "Calling it" on
-https://viasocket.com/docs/plugs/knowledge-base/dh-agent-api.md says. The guide says when to call each tool, with the
-MCP or without it. Without it, these tools become:
+agent-access.md says, and make the same calls yourself, as "Calling it" on docs/plugs/knowledge-base/dh-agent-api.md
+says. The guide says when to call each tool, with the MCP or without it. Without it, these tools become:
 
 - **The list tools:** the reads in "Other calls" on that dh-agent-api.md page.
 
 ## Feedback
 
-- **While building:** when to report and what to send are in "Feedback" on
-  https://viasocket.com/docs/plugs/knowledge-base/dh-workflow.md.
+- **While building:** what to do when something goes wrong is in "Feedback" on
+  docs/plugs/knowledge-base/dh-workflow.md.
 
 END OF PAGE

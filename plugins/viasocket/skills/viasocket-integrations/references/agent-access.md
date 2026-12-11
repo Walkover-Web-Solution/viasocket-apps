@@ -6,7 +6,7 @@ Contents: 1. The viaSocket MCP server, already signed in; 2. A token they paste,
 
 `VIASOCKET_AGENT_TOKEN` is the developer's own viaSocket token. It signs what belongs to the product itself rather
 than to one of its end users: the product's own automations (my-automations.md),
-its MCP server (mcp.md) and its plug (plugs.md).
+its MCP server (docs/mcp-api-reference.md) and its plug (plugs.md).
 Calls for the end users never carry it. The product's keys (setup.md) sign those,
 and the keys do not work in the token's place.
 
@@ -45,8 +45,8 @@ not find the setting, or it still fails, take the next way at once. Do not walk 
 
 ## 2. A token they paste, for every other agent
 
-Use it when you cannot add or use an MCP server, or when a command or the product's own code reads the token from
-`.env`. Ask once, then wait:
+Use it when you cannot add or use an MCP server, or when the product's own code reads the token from `.env`. Ask once,
+then wait:
 
 > Open https://flow.viasocket.com/agent-access, sign in (or sign up), click **Copy**, and paste it into
 > <the exact place>. Tell me when done.

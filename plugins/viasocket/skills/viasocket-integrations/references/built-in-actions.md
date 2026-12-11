@@ -2,7 +2,7 @@
 
 Back to the skill: ../SKILL.md
 
-The function named here, `listActions`, is in the module of https://viasocket.com/docs/apps-api.md
+The function named here, `listActions`, is in the module of docs/apps-api.md
 
 Actions viaSocket runs itself, so the product needs no second service for them: an AI call, a wait, a translation,
 a PDF, a currency rate.
@@ -10,7 +10,7 @@ a PDF, a currency rate.
 - **No sign-in for most:** send `NoAuth` as the `auth_id` when enabling the app and in a step's `service_action_functions` (a step without one is refused).
   A row noted "needs a connection" is connected like any other app.
 - **A row that waits** (`pauses` in the listing: `delay` a set time, `async` the app’s reply, `intervention` a
-  person) runs only as a step of an automation (https://viasocket.com/docs/automations.md): the run stops there and goes on
+  person) runs only as a step of an automation (docs/automations.md): the run stops there and goes on
   when the wait ends. Run any other from code like any action (actions-and-events.md, "Run an
   action").
 - **A paid action** (its result carries `credits_used`: Run AI Model, translation, currency, web data) run through an
@@ -27,7 +27,7 @@ a PDF, a currency rate.
 | [Run AI Model](https://viasocket.com/docs/viasocket-utilities/run-ai-model.md) | Write, classify, extract, read a page it is given a URL for, or search the web; the prompt decides the job. | `viasocket-utilities` · `Run_AI_Model` · `v5` | `rowskkqydb6f` |
 | [Run AI Model in Background](https://viasocket.com/docs/viasocket-utilities/run-ai-model-in-background.md) · waits: `async` | The same job at a lower price when the reply can come later; the run continues from the next step when it does. | `viasocket-utilities` · `Run_AI_Model_in_Background` · `v1` | `rowhjikegc45` |
 | [Delay ("Pause Workflow")](https://viasocket.com/docs/viasocket-utilities/pause-workflow.md) · waits: `delay` | Wait a fixed time before the next step. | `viasocket-utilities` · `Pause_Workflow` · `v32` | `row6hurrxf00` |
-| [Memory](https://viasocket.com/docs/memory/memory.md) · needs a connection | Keep a value between runs (key-value storage): the last id seen, a counter, a setting. Not AI memory (https://memory-api.viasocket.com/guide.md). | `memory` · `Memory` · `v3` | `rown00e31rlb` |
+| [Memory](https://viasocket.com/docs/memory/memory.md) · needs a connection | Keep a value between runs (key-value storage): the last id seen, a counter, a setting. Not AI memory (docs/memory-guide.md). | `memory` · `Memory` · `v3` | `rown00e31rlb` |
 | [Send SMS](https://viasocket.com/docs/sms/send-sms.md) · needs a connection | Send an SMS to a phone number. | `sms` · `Send_SMS` · `v14` | `row7kkf59dv5` |
 
 ## AI
@@ -76,7 +76,7 @@ a PDF, a currency rate.
 | --- | --- | --- | --- |
 | [Convert File](https://viasocket.com/docs/Url_builder/convert-file.md) | Convert file URLs to Base64 or Base64/Data URI to hosted files. | `Url_builder` · `Convert_File` · `v2` | `rowi0unfj54s` |
 
-**Browser use for an AI agent** is not a catalog action: it is part of AI in the product, https://viasocket.com/docs/ai.md.
+**Browser use for an AI agent** is not a catalog action: it is part of AI in the product, docs/ai.md.
 
 A step of an automation takes the `action_id`; code takes the key and version, as `listActions(userId, '<app slug>')` lists them (actions-and-events.md).
 

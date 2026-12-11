@@ -9,9 +9,9 @@ picks the tools and adds the server to Claude, ChatGPT, Cursor or another agent.
 no user sees another user's servers. This page says how such a server works, what to agree with the developer, the
 calls that build it, how to test it and what to do when a call fails.
 
-Your product's own MCP server is a different thing: one URL for all of your users, made once with a command
-(mcp.md). This page reuses two sections of that page: a server's parts (section 1)
-and the shape of a definition (section 2). The code tool is mcp-code-tool.md.
+Your product's own MCP server is a different thing: one URL for all of your users, made in the developer's own
+workspace (docs/mcp-api-reference.md, "12. Integration recipes"). That reference also lists every key of the calls on
+this page: a server in its section 5, a tool in section 6, skills and prompts in section 7, the login in section 10.
 
 ## How it works
 
@@ -23,25 +23,19 @@ and the shape of a definition (section 2). The code tool is mcp-code-tool.md.
   `VIASOCKET_EMBED_SECRET` (connect.md shows it). So the user's servers, skills and
   prompts stay apart from your own server and from every other user's.
 - **Several servers for one user:** one per agent, for example. Keep each server's ids with its agent.
-- **Your whole API as one code tool:** a user's server can have the code tool of
-  mcp-code-tool.md. It is the same flow and tool, with the real values in place of
-  each `"${…}"`: the flow's address and the key (over HTTP, in `apiConfig.url` and `apiConfig.headers`). Skill names
-  are unique per user, so name its skill per agent (`<agent>_api`).
 - **A user's flow as a tool:** over HTTP, `POST /tool` with `"type": "flow"`, the flow's id as `flowId` and no
   `apiConfig`. The server POSTs the tool's arguments as the flow's body, so `inputSchema` is the body the flow reads.
   A flow the user built in viaSocket's screens inside your product hands over its `mcpToolJson` when it is published
-  (https://viasocket.com/docs/embed.md). For a flow your product defines per user, read
-  https://viasocket.com/docs/automations.md.
+  (docs/embed.md). For a flow your product defines per user, read
+  docs/automations.md.
 - **Your product's own AI:** it can use a user's server too. Its send call takes the server's URL in `mcp_servers`
-  (https://viasocket.com/docs/ai.md, “Ask”). One tool list then serves your chat screen and Claude.
-- **What a user's server lacks:** a slug and a custom domain. Its URL is given back when it is made.<!--sdk-->
-  `mcp.sync` refuses a definition with a `slug`.<!--/sdk-->
-- **Who signs in to it:** the login is `none`, `api-key` or `oauth`. It takes the same `login` keys as section 2 of
-  mcp.md and passes the token on the same way ("Who signs in" there). With `oauth`,
-  each server needs its own redirect URI, `https://mcp.viasocket.com/oauth/<server id>/callback`. Register it in your
-  OAuth app once the server exists. A key works from Claude Code, Cursor and your product's own AI. Claude.ai and
-  ChatGPT take your product's login or none, never a key (mcp.md, "Who signs in").
-  So a server the user adds there needs `oauth` or `none`.
+  (docs/ai.md, “Ask”). One tool list then serves your chat screen and Claude.
+- **What a user's server lacks:** a slug and a custom domain. Its URL is given back when it is made.
+- **Who signs in to it:** the login is `none`, `api-key` or `oauth`. Sections 3.2 and 9 of docs/mcp-api-reference.md
+  say how each is checked and how the token is passed on to a tool's API. With `oauth`, each server needs its own
+  redirect URI, `https://mcp.viasocket.com/oauth/<server id>/callback`. Register it in your OAuth app once the server
+  exists. A key works from Claude Code, Cursor and your product's own AI. Claude.ai and ChatGPT take your product's
+  login or none, never a key. So a server the user adds there needs `oauth` or `none`.
 
 ## Decide, then get a yes
 
@@ -69,7 +63,7 @@ Every call answers JSON: `{ "success": true, "message": "…", "data": … }`, o
    {
      "success": true,
      "message": "MCP user token minted",
-     "data": { "token": "<token>", "token_type": "Bearer", "expires_in": 3600, "api": "https://mcp.viasocket.com/api", "reference": "https://mcp.viasocket.com/api-reference.md" }
+     "data": { "token": "<token>", "token_type": "Bearer", "expires_in": 3600, "api": "https://mcp.viasocket.com/api" }
    }
    ```
 
@@ -88,9 +82,9 @@ Every call answers JSON: `{ "success": true, "message": "…", "data": … }`, o
    ```
 
    - With `oauth`, `externalAuth` also takes `loginUrl`, `tokenUrl`, `clientId` and `clientSecret`, as real values.
-     Section 2 of mcp.md says what each is.
-   - An OAuth server that anyone can connect to, and that asks for the sign-in only when a tool's API answers 401
-     (`"when": "needed"` there): `"isAuthenticationEnabled": false`, with `externalAuth` still sent.
+     Section 10.1 of docs/mcp-api-reference.md says what each is.
+   - An OAuth server that anyone can connect to, and that asks for the sign-in only when a tool's API answers 401:
+     `"isAuthenticationEnabled": false`, with `externalAuth` still sent.
    - With `none`: `"isAuthenticationEnabled": false` and no `externalAuth`.
 
 3. **Its name, instructions, look and login:** `PUT /mcp/<server id>`, right after step 2 and again whenever the
@@ -117,8 +111,7 @@ Every call answers JSON: `{ "success": true, "message": "…", "data": … }`, o
      connects.
    - `branding` replaces the whole object each time, so send every key each time.
 
-4. **Each tool:** `POST /tool`. It answers `data._id`, the tool id. Here is the `list_tasks` tool of section 2 of
-   mcp.md as a call:
+4. **Each tool:** `POST /tool`. It answers `data._id`, the tool id. Here is a `list_tasks` tool as a call:
 
    ```json
    {
@@ -139,7 +132,7 @@ Every call answers JSON: `{ "success": true, "message": "…", "data": … }`, o
 
    - `title` is the tool's name (`snake_case`, at most 45 characters). `desc` says when the AI should use it.
    - `apiConfig` takes `url`, `method` (in capitals), `headers`, `tokenHeader`, `tokenPrefix` and `queryParams`, as
-     section 2 of mcp.md describes them.
+     section 6 of docs/mcp-api-reference.md describes them.
    - `payload` takes `inputSchema` and, when the answer has a fixed shape, `outputSchema`.
    - To change a tool, send the same body with `"toolId": "<tool id>"`. To remove one, `DELETE /tool/id/<tool id>`.
    - A flow as a tool: `{ "type": "flow", "mcpServerId": "<server id>", "flowId": "<the flow's script_id>", "title", "desc", "payload": { "inputSchema": { … } } }`,

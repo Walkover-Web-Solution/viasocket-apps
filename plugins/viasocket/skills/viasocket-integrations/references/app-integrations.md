@@ -16,13 +16,13 @@ Every way starts with the user's connection (connect.md). A product can use seve
   app for that user and run it. Read "Run an action" on
   actions-and-events.md
 - **Several steps, a schedule, or an action set up to run later:** a flow per user.
-  https://viasocket.com/docs/automations.md
+  docs/automations.md
 - **React when something happens in the app:** a subscription. "Events" on
   actions-and-events.md
 - **Every app on your own integrations page:** your users search or browse all 2,300+ apps in your product's
   screens, with a Connect button and a form for each action.
-  https://viasocket.com/docs/product-integrations-page.md
-- **Users build their own automations:** viaSocket's screens in your product. https://viasocket.com/docs/embed.md
+  docs/product-integrations-page.md
+- **Users build their own automations:** viaSocket's screens in your product. docs/embed.md
 
 ## Steps
 

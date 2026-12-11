@@ -18,8 +18,7 @@ The functions named here are in https://viasocket.com/docs/apps-api.md: copy its
 
 ## Find what to call
 
-1. **The app.** <!--sdk-->`viasocket.catalog.search(name)` returns the matching apps, each with the `serviceId` that
-   opens its page.<!--/sdk-->`searchApps(name)` returns the apps whose name starts with the text. You can run the
+1. **The app.** `searchApps(name)` returns the apps whose name starts with the text. You can run the
    same search yourself, with no code: `https://plug-service.viasocket.com/plugins/search?prefix=<name>`. Every call to
    viaSocket names the app by its slug (`appslugname`), exact and case-sensitive, never its display name. An unknown
    slug answers 404: report it, do not retry.
@@ -103,9 +102,7 @@ usual job is to send the event to an endpoint of your product.
 2. **Write the handler.** It posts the event to your product's own endpoint with a token that endpoint accepts for
    this user, so no one else can post to it. The token sits inside the handler on viaSocket: never commit or log it.
 3. **Subscribe** with the trigger's key and version, the `auth_id` (none for an app without sign-in),
-   the trigger's settings (`triggerInput`, its `inputData` from its page) and the handler.<!--sdk--> For an app without
-   sign-in, use the plain-HTTP `subscribeEvent` with no `auth_id`: `user.subscribe` requires one
-   (https://viasocket.com/docs/apps-api.md?format=http).<!--/sdk-->
+   the trigger's settings (`triggerInput`, its `inputData` from its page) and the handler.
 
 ```js
 const slug = '<app_slug>'

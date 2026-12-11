@@ -6,7 +6,7 @@ Your product can show each user their own connections and flows, and let them di
 rename a flow. Each is one call, listed in the table. The notes under it say what the answers hold, what to do before
 disconnecting an app, and how long a deleted flow can be restored.
 
-| to | function (of https://viasocket.com/docs/apps-api.md) |
+| to | function (of docs/apps-api.md) |
 | --- | --- |
 | list their connections | `listConnections(userId)` |
 | disconnect an app | `revokeConnection(userId, authId)` |
@@ -29,12 +29,12 @@ automation not yet fully saved). Setting the status it already has throws 400
 or paused, disconnecting answers 400 `Failed to delete authentication data`, and its `data` says the connection is in
 use by one or more flows. A flow in the bin does not block it. To find the flows on a connection: an enabled app's
 entry in the flow list names it in `auth_id`. For a subscription or
-an automation, `readFlow` (https://viasocket.com/docs/automations.md) gives
+an automation, `readFlow` (docs/automations.md) gives
 `trigger.auth_id` and each `steps[].service_action_functions[].auth_id`.
 
 **Delete (`0`) is a bin.** The trigger stops at once. Within 7 days, `1` restores the flow, if it was ever published.
 After that it is gone for good.
 
-To show a flow's runs, and how long they are kept: `runHistory` on https://viasocket.com/docs/automations.md.
+To show a flow's runs, and how long they are kept: `runHistory` on docs/automations.md.
 
 END OF PAGE

@@ -34,8 +34,7 @@ and the shape of a definition (section 2). The code tool is mcp-code-tool.md.
   https://viasocket.com/docs/automations.md.
 - **Your product's own AI:** it can use a user's server too. Its send call takes the server's URL in `mcp_servers`
   (https://viasocket.com/docs/ai.md, “Ask”). One tool list then serves your chat screen and Claude.
-- **What a user's server lacks:** a slug and a custom domain. Its URL is given back when it is made.<!--sdk-->
-  `mcp.sync` refuses a definition with a `slug`.<!--/sdk-->
+- **What a user's server lacks:** a slug and a custom domain. Its URL is given back when it is made.
 - **Who signs in to it:** the login is `none`, `api-key` or `oauth`. It takes the same `login` keys as section 2 of
   mcp.md and passes the token on the same way ("Who signs in" there). With `oauth`,
   each server needs its own redirect URI, `https://mcp.viasocket.com/oauth/<server id>/callback`. Register it in your

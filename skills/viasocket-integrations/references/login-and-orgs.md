@@ -42,8 +42,7 @@ move a product that already has its own login onto it. Say that needs 36Blocks s
    unconfirmed.
 8. **Logout:** `DELETE /c/logout`, then clear the cookie.
 
-**With the rest of viaSocket:** <!--sdk-->the id you pass to `viasocket.user(id)` comes from this login. It is a
-string: `String(id)`; a number throws `uniqueIdentifier is required`.<!--/sdk-->the viaSocket embed token's
+**With the rest of viaSocket:** the viaSocket embed token's
 `unique_identifier` comes from this login. Connections, automations, AI threads and memory follow that id.
 Decide whose they are:
 
@@ -51,8 +50,7 @@ Decide whose they are:
 - **The organisation's, shared by its members:** use the current c_company's `id`.
 
 Keep the id the same for the same person or organisation every time. Shared AI memory for an organisation is a space
-your product names (`teams/<c_company id>`) and grants to each member <!--sdk-->with
-`viasocket.user(id, { memorySpaces })`<!--/sdk-->in their embed token's `memory_spaces`
+your product names (`teams/<c_company id>`) and grants to each member in their embed token's `memory_spaces`
 (https://memory-api.viasocket.com/guide.md, "Level 4: sharing, agents and tools", its part "Shared spaces").
 
 ## The screens

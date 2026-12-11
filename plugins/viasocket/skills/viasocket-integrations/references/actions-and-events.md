@@ -14,12 +14,11 @@ Contents:
 - **Events:** reacting when something happens in the user's app.
 - **When it goes wrong:** the errors whose cause is not obvious, and the fix for each.
 
-The functions named here are in https://viasocket.com/docs/apps-api.md: copy its module once.
+The functions named here are in docs/apps-api.md: copy its module once.
 
 ## Find what to call
 
-1. **The app.** <!--sdk-->`viasocket.catalog.search(name)` returns the matching apps, each with the `serviceId` that
-   opens its page.<!--/sdk-->`searchApps(name)` returns the apps whose name starts with the text. You can run the
+1. **The app.** `searchApps(name)` returns the apps whose name starts with the text. You can run the
    same search yourself, with no code: `https://plug-service.viasocket.com/plugins/search?prefix=<name>`. Every call to
    viaSocket names the app by its slug (`appslugname`), exact and case-sensitive, never its display name. An unknown
    slug answers 404: report it, do not retry.
@@ -35,7 +34,7 @@ whose name looks technical. Each input comes from one of three places:
 
 - **The user picks it from a list.** For an id in the user's account, such as a channel or a sheet, the product shows a
   dropdown filled from `listOptions`: the action's page gives the call ("Inputs the user picks"), and
-  https://viasocket.com/docs/form-renderer.md draws whole forms, with search and pages. If the event that started the
+  docs/form-renderer.md draws whole forms, with search and pages. If the event that started the
   run already has the id, use it instead. Never ask the user to type an id, and never pick the first option for them: a
   wrong id acts on the wrong record.
 - **The user types it, or the product fills it.** For a value that changes on every run, such as a message or a row:
@@ -70,7 +69,7 @@ const result = await runAction(scriptId, '<action_key>', inputData, { version: '
   that connection in the user's connections, not its `auth_row_id`. For an app without sign-in it is `NoAuth`.
 - **An action that waits** (`pauses` in `listActions`: for a person, a set time or the app's reply) does not wait here.
   An approval email still goes out, but the person's answer reaches nothing, because the enabled app has no step
-  after it. Make it a step of an automation instead: https://viasocket.com/docs/automations.md, "The steps".
+  after it. Make it a step of an automation instead: docs/automations.md, "The steps".
 - **What comes back:** `runAction` answers the action's result itself, the object under "Sample result" on the action's
   page. If that sample is wrapped as `{ success, data }`, your code gets only the part under `data`. A result can carry
   the `script_id`: send the browser only the fields it needs.
@@ -99,9 +98,7 @@ usual job is to send the event to an endpoint of your product.
 2. **Write the handler.** It posts the event to your product's own endpoint with a token that endpoint accepts for
    this user, so no one else can post to it. The token sits inside the handler on viaSocket: never commit or log it.
 3. **Subscribe** with the trigger's key and version, the `auth_id` (none for an app without sign-in),
-   the trigger's settings (`triggerInput`, its `inputData` from its page) and the handler.<!--sdk--> For an app without
-   sign-in, use the plain-HTTP `subscribeEvent` with no `auth_id`: `user.subscribe` requires one
-   (https://viasocket.com/docs/apps-api.md?format=http).<!--/sdk-->
+   the trigger's settings (`triggerInput`, its `inputData` from its page) and the handler.
 
 ```js
 const slug = '<app_slug>'
@@ -118,7 +115,7 @@ const subscriptionId = await subscribeEvent(userId, slug, '<trigger_key>', authI
 ```
 
 To run another app's action when the event happens, build an automation with this trigger instead:
-https://viasocket.com/docs/automations.md, "The trigger".
+docs/automations.md, "The trigger".
 
 - `listFlows(userId)`, which lists the user's flows, does not return a subscription's `inputData` or handler.
   To show or change them later, keep them in your product's database.

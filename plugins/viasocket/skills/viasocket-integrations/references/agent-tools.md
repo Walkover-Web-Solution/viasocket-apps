@@ -4,38 +4,25 @@ Back to the skill: ../SKILL.md
 
 Already running your own agent (LangChain, Vercel AI SDK, OpenAI Agents SDK, or any framework that takes JSON Schema
 tools)? viaSocket gives it tools: each action in your users' connected apps, like "send a Slack message" as that user.
-The model picks the action while it runs, so each tool runs through the user's enabled app (read "Run an action"
-on actions-and-events.md). The package builds these tools for you, or you
-build them by hand.
+The model picks the action while it runs, so each tool runs through the user's enabled app (read "Run an action" on
+actions-and-events.md).
 
 **When each user picks the agent's tools on a screen** (an app for the agent, or one action with the fields they
-leave open), use the prebuilt UI instead: https://viasocket.com/docs/embed.md, "b. The flows are tools for the
+leave open), use the prebuilt UI instead: docs/embed.md, "b. The flows are tools for the
 product’s AI agent (`chatbot: true`)".
 
-**The package** is the least code. Beside the action tools it adds a lookup tool for ids. Each tool offers every
-field of its action, on the action's current version. One exception: a group whose fields come from the user's
-account (Google Sheets' "Column Values"). The tool shows that group as an object with no keys, and nothing tells the
-model what they are.
-
-- **Node.js:** `viasocket-apps`, for LangChain, the Vercel AI SDK, Mastra and the OpenAI Agents SDK:
-  https://github.com/Walkover-Web-Solution/viasocket-apps#agent-tools
-- **Python:** `viasocket` on PyPI, for LangChain, CrewAI, LlamaIndex, Google ADK, the OpenAI Agents SDK, Haystack and
-  Pydantic AI: https://github.com/Walkover-Web-Solution/viasocket-apps/blob/main/python/README.md
-
 **Actions that wait never work as tools.** An action whose `pauses` is set (in the app's action listing) gives its
-result later, so the call answers only a placeholder. For an app you leave out of `actions`, the package makes a tool
-of every published action, waiting ones included. So name that app's actions.
+result later, so the call answers only a placeholder.
 
-**By hand**, as below: for any other language, to choose which fields the model fills, to fix a value the user chose
-once (a pipeline, a channel), or to pin a version. The functions named here (`listActions`, `findEnabledApp`,
-`runAction`, …) are in the module of https://viasocket.com/docs/apps-api.md.
+**The steps.** The functions named here (`listActions`, `findEnabledApp`, `runAction`, …) are in the module of
+docs/apps-api.md.
 
 1. **Pick the actions** the job needs. A big app has dozens, and every tool costs the model tokens. Leave out every
    action whose `pauses` is set.
 2. **Get each action's key and form.** `listActions(userId, slug, { type: 'action' })` gives the key and version;
    `listEvents(slug)` gives the `input_schema`. Match the two by `action_id`.
 3. **Turn the form into a tool.** `input_schema` is a form, not JSON Schema. `toJsonSchema` below converts it (the
-   form itself: https://viasocket.com/docs/form-renderer.md, "1. The schema"). Name the tool
+   form itself: docs/form-renderer.md, "1. The schema"). Name the tool
    `<app_slug>_<action path>`, such as `slack_send-message` (letters, digits, `_` and `-`, 64 at most). Describe it
    with the action's `description`.
 4. **Let the model look up ids.** The model cannot guess a field that needs an id from the user's account (a Slack

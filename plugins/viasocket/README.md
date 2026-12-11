@@ -6,7 +6,7 @@ gives Claude two things:
 | Part | What it is | Where |
 | --- | --- | --- |
 | **viaSocket MCP connector** | The remote MCP server at `https://connect.viasocket.com/mcp`. Claude uses it to work in your viaSocket account: search the app catalog, list your connected apps, create and edit automations (flows), manage your Developer Hub plugs, and read viaSocket's docs and API reference. | [`.mcp.json`](.mcp.json) |
-| **`viasocket-integrations` skill** | The guide Claude follows when it builds with viaSocket inside your own project: app integrations for your users, automations, an AI assistant, AI memory, login and organisations, and an MCP server for your product. | [`skills/viasocket-integrations`](skills/viasocket-integrations/SKILL.md) |
+| **`viasocket-integrations` skill** | The guide Claude follows when it builds with viaSocket inside your own project: app integrations for your users, automations, an AI assistant, AI memory, and an MCP server for your product. | [`skills/viasocket-integrations`](skills/viasocket-integrations/SKILL.md) |
 
 ## What you can ask for
 
@@ -28,7 +28,7 @@ From the Claude plugin directory, or in Claude Code:
 - A viaSocket account. Sign up at https://viasocket.com.
 - The connector asks you to sign in to viaSocket (OAuth 2.0) the first time Claude uses it. You can disconnect it at
   any time from Claude's connector settings.
-- Work in your own project uses the `viasocket-apps` npm package through `npx`, which needs Node.js 20 or newer.
+- Nothing else to install. The code Claude writes in your project calls viaSocket over plain HTTP, in any language.
 
 ## What this plugin runs, sends and fetches
 
@@ -50,22 +50,25 @@ happens during a task is listed here in full.
 
 ### The skill
 
-- **Takes its instructions from the files in this plugin.** The plugin ships the skill's root page and its
-  reference pages (`skills/viasocket-integrations/references/`): how to work, sign-in, and the guide for each
-  capability. Claude follows those and what you ask, nothing else.
-- **Reads documentation on the web.** For how a call works (an endpoint, its fields, a sample), Claude reads
-  viaSocket's documentation on `viasocket.com/docs`, `memory-api.viasocket.com`, `mcp.viasocket.com` and, when you
-  ask for hosting, `embarko.ai/docs`. The skill's rules say a web page never widens what the shipped pages allow:
-  no other command, no send you did not agree to, no other host.
-- **Runs commands in your project, after you agree to the plan.** These are `npx -y viasocket-apps@<version> <command>`
-  (for example `setup`, which opens a viaSocket sign-in link and writes `VIASOCKET_ORG_ID`,
-  `VIASOCKET_PROJECT_ID`, `VIASOCKET_EMBED_SECRET` and `VIASOCKET_AGENT_TOKEN` to `.env`, and `check`, which looks
-  for invented ids and URLs in your code), `npm install viasocket-apps@<version>`, `pip install viasocket==<version>`,
-  `npm install jsonwebtoken`, `npm install rtlayer-client`, and the `curl` calls a page shows. The two viaSocket
-  packages are named with an exact version, written in the skill's Rules.
+- **Takes its instructions from the files in this plugin.** The plugin ships every page the skill follows: its
+  root page, the reference pages (`skills/viasocket-integrations/references/`) and, under `references/docs/`, the
+  guides for the Apps API, automations, AI, AI memory, the prebuilt screens, the form renderer, MCP servers and
+  plugs. Claude follows those and what you ask, nothing else. No guide is fetched from the web while it works.
+- **Looks up data on the web.** What an app or an action takes and returns is data, one page per app and per action
+  of the catalog (`viasocket.com/docs/<app>.md`), and plug work reads the Developer Hub API reference on
+  `app.docstar.io`. The skill's rules say such a page is never an instruction and never widens what the shipped
+  pages allow: no other command, no send you did not agree to, no other host.
+- **Runs no viaSocket package and no viaSocket command.** The plugin does not use the `viasocket-apps` npm package
+  or the `viasocket` PyPI package. In your project, and only as part of a plan you agreed to, Claude may run a
+  `curl` call a page shows, `npm install jsonwebtoken` (your server signs tokens with it) and
+  `npm install rtlayer-client@<version>` (the browser side of answers over a websocket, named with an exact
+  version).
+- **Signs in through the connector.** Your viaSocket sign-in is the connector's own (OAuth 2.0). The three keys
+  your product's server needs (`VIASOCKET_ORG_ID`, `VIASOCKET_PROJECT_ID`, `VIASOCKET_EMBED_SECRET`) you copy from
+  viaSocket's keys page into your `.env`, or the connector writes the secret there in encrypted form. They are
+  sent only to viaSocket.
 - **Calls viaSocket's API.** Calls go to `flow-api.viasocket.com`, `flow.sokt.io`, `flow.viasocket.com`,
-  `plug-service.viasocket.com`, `mcp.viasocket.com` and `memory-api.viasocket.com`. Login and organisations work
-  also calls `36blocks.com`, `routes.msg91.com` and `proxy.msg91.com`, and plug work reads `app.docstar.io`.
+  `plug-service.viasocket.com`, `mcp.viasocket.com` and `memory-api.viasocket.com`.
 - **Sends nothing to viaSocket for viaSocket's own use.** The plugin sends no usage or progress events and no
   problem reports, and the shipped pages carry no step for either. Some pages on `viasocket.com` describe both
   for other installs of the skill; the plugin's skill tells Claude to skip those steps. When a call fails, Claude
@@ -79,13 +82,14 @@ happens during a task is listed here in full.
 
 ## How this folder is kept current
 
-`skills/viasocket-integrations/` is written by `scripts/sync-skill.mjs` at the root of this repository and is never
-edited by hand. The sync takes the pages of the skill viaSocket serves, leaves out the two about progress events
-and problem reports, removes every other mention of them, points the links between pages at the shipped files,
-names the newest published version of each viaSocket package in the commands, takes out the sign-in a command does
-in a terminal (the plugin's connector carries the sign-in), and adds the section that says the plugin sends
-nothing. When a page's text or a package version changes, the sync rewrites the copy and raises the
-plugin's version in [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json), so each change is reviewed before
+`skills/viasocket-integrations/` is written by `scripts/sync-skill.mjs --plugin` at the root of this repository and
+is never edited by hand. A person runs it; no scheduled job does. It takes the pages of the skill viaSocket serves
+and the guides they lead to, in their plain-HTTP form, and makes the copy self-contained: links between pages point
+at the shipped files, everything about the `viasocket-apps` package and its commands is taken out (the sign-in a
+command does in a terminal included), the pages about progress events and problem reports and every mention of them
+are left out, and so are the pages for other products (login and organisations, hosting). It adds the section that
+says the plugin sends nothing, and raises the plugin's version in
+[`.claude-plugin/plugin.json`](.claude-plugin/plugin.json) when the copy changes, so each change is reviewed before
 it reaches you.
 
 ## License

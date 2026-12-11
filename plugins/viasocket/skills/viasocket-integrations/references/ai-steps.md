@@ -11,8 +11,7 @@ cases it does not settle.
 
 | the product or the workflow needs… | read |
 | --- | --- |
-| AI behind a feature with no conversation (a "Summarise" button that answers in the same request): Run AI Model as the one step of a webhook flow answers the call with that step’s return; the AI API’s `delivery: "sync"` answers too and adds threads, attachments and tools | this page, or https://viasocket.com/docs/ai.md |
-| the same AI on the user’s own Claude account (their login token or API key, connected once as the Claude Connector app), in the product or as a step of a flow | https://viasocket.com/docs/ai/claude-account.md |
+| AI behind a feature with no conversation (a "Summarise" button that answers in the same request): Run AI Model as the one step of a webhook flow answers the call with that step’s return; the AI API’s `delivery: "sync"` answers too and adds threads, attachments and tools | this page, or docs/ai.md |
 
 ## Which action, in a flow
 
@@ -33,7 +32,7 @@ cases it does not settle.
   goes inside the query and the reply is text.
   Its page:
   https://viasocket.com/docs/viasocket-utilities/run-ai-model-in-background.md.
-  With no flow, the product’s backend gets the same half price by sending many messages in one call: https://viasocket.com/docs/ai/batch.md.
+  With no flow, the product’s backend gets the same half price by sending many messages in one call: docs/ai/batch.md.
 - **Decision Maker** takes `user_message` (the text to judge), `question_type` (`noul`: yes or no, spelled so; `choice`: pick
   one; `score`: a number on a scale), `question_count` and `questions`. `questions` holds, for question number i,
   `q<i>_key` (a short name with no spaces; the result appears under it), `q<i>_instructions` (the question) and,
@@ -65,7 +64,7 @@ The plugs the catalog tags AI (some are also under Documents or Network on built
 | [Translate Text](https://viasocket.com/docs/text_translater/translate-text.md) | Translates the provided text into the selected language. | `text_translater` · `Translate_Text` · `v3` | `rowcyx7qgysg` |
 
 Run one that does not wait from code like any action (actions-and-events.md, "Run an action"),
-or any of them as a step of an automation (https://viasocket.com/docs/automations.md).
+or any of them as a step of an automation (docs/automations.md).
 Which ones are paid, and the refusal when credits run out: built-in-actions.md.
 
 ## A step that waits
@@ -79,7 +78,7 @@ step’s result, read at `context.res.<stepname>`, is then the reply.
   waiting action answers its own placeholder. Map the next step from the reply’s keys; the values are real in a real
   run, and the run history shows them.
 - **The caller gets no result.** A webhook flow answers its caller with the last step’s return (or a `customResponse`
-  text, https://viasocket.com/docs/automations.md); when the run stops at a waiting step, the call ends before the reply exists (a `delay`
+  text, docs/automations.md); when the run stops at a waiting step, the call ends before the reply exists (a `delay`
   answers its caller at once: `200` with the text `Flow delayed`; `async` answers `200`
   `{"success":true,"message":"Flow is currently paused, waiting for this step to complete."}`, and `intervention` the same
   with `…waiting for human intervention.`). A step after it
@@ -118,7 +117,7 @@ await saveSteps(token, scriptId, [
 
 The same flow with Run AI Model in place of Run AI Model in Background answers the POST with the category in the
 same call, at twice the price: choose by whether someone is waiting. `saveSteps` is the automations module’s call
-(https://viasocket.com/docs/automations.md); for the product’s own automations the same steps go through Save Steps on my-automations.md.
+(docs/automations.md); for the product’s own automations the same steps go through Save Steps on my-automations.md.
 
 ## Finished when
 

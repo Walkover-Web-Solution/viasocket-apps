@@ -11,7 +11,7 @@ at the end say how to store it, and cover the token and the app's `service_id`.
 An app without sign-in has no Connect button. Its `auth_id` is `NoAuth`.
 
 Every function named here (`embedToken`, `serviceIdFor`, `listConnections`) is in
-https://viasocket.com/docs/apps-api.md. Copy its module once.
+docs/apps-api.md. Copy its module once.
 
 ## 1. The token endpoint
 

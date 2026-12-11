@@ -94,9 +94,9 @@ user's connections: every expired one shows `isExpired: true` (manage.md).
 A flow that failed several times has one entry with several `logUrls`. The links open viaSocket's dashboard, so they
 are for the product's team, not its users. This alert names no user and has no signature. The product finds the user
 by the `script_id` it saved when the flow was made: the enabled app or subscription
-(actions-and-events.md), the automation (https://viasocket.com/docs/automations.md),
-or the `id` of a `published` event in the prebuilt UI (https://viasocket.com/docs/embed.md). Why a flow failed is in
-its run history, which the server reads and shows in its own words (https://viasocket.com/docs/automations.md, "Run
+(actions-and-events.md), the automation (docs/automations.md),
+or the `id` of a `published` event in the prebuilt UI (docs/embed.md). Why a flow failed is in
+its run history, which the server reads and shows in its own words (docs/automations.md, "Run
 history").
 
 ## Build the endpoint
