@@ -36,8 +36,7 @@ developer the next one's link.
 At the end, tell the developer:
 
 - what works now;
-- what is UNTESTED, and why it never ran;
-- what waits on viaSocket: each `VIASOCKET-PENDING` mark and its `requestId`;
+- what is UNTESTED, and why it never ran.
 
 Never show a full `script_id` or `auth_id`: anyone holding one acts as that user.
 

@@ -15,8 +15,7 @@ token, its rules, and which workspace it belongs to. What to do when a way fails
 ## 1. The viaSocket MCP server, already signed in
 
 It is connected when your tool list has `get_org_details_by_token` (a client may prefix the names, such as
-`mcp__viasocket__get_org_details_by_token`). Its tools carry the sign-in: nothing to paste, nothing in `.env`. Call
-its `quickstart-viasocket-developer-hub` first: it names the guide for the task.
+`mcp__viasocket__get_org_details_by_token`). Its tools carry the sign-in: nothing to paste, nothing in `.env`.
 
 The page of the work says which of its tools each call goes through:
 my-automations.md ("The calls").

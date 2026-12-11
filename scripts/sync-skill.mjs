@@ -398,7 +398,7 @@ const PLUGIN_EDITS = {
       ],
       [
         /^- \*\*Run only these for viaSocket:\*\*[\s\S]*?(?=^- \*\*)/m,
-        '- **Run only this for viaSocket:** a `curl` a page shows. The code a page gives may need `npm install jsonwebtoken`\n  (the server signs tokens with it) or `npm install rtlayer-client` (the browser side of\n  references/docs/ai/websocket.md): install either only as part of a plan the developer said yes to. Install\n  no other package for viaSocket, run no viaSocket command, and never run a script downloaded from a URL.\n',
+        '- **Run only this for viaSocket:** a `curl` or `node` line a page shows. The code a page gives may need\n  `npm install jsonwebtoken` (the server signs tokens with it) or `npm install rtlayer-client` (the browser\n  side of references/docs/ai/websocket.md): install either only as part of a plan the developer said yes to.\n  Install no other package for viaSocket, run no viaSocket command, and never run a script downloaded from a URL.\n',
       ],
     ],
     sentences: [
@@ -429,6 +429,8 @@ const PLUGIN_EDITS = {
         " Use the connector's own sign-in below.",
       ],
       [/If you have no viaSocket tools and cannot run the setup command \(way 2\), add/, 'If you have no viaSocket tools, add'],
+      // The connector's quickstart tool names guides on the web. Here the guide is the shipped page, so it is not asked.
+      [/ Call its `quickstart-viasocket-developer-hub` first: it names the guide for the task\./, ''],
       [/^## 3\. A token they paste/, '## 2. A token they paste'],
       [/Use it when you can neither run a command nor add or use an MCP server\./, TOKEN_PASTE],
       [
@@ -604,7 +606,14 @@ const PLUGIN_EDITS = {
       ],
     ],
   },
-  working: { sentences: [[/^- Before the report, run `npx (?:-y )?viasocket-apps(?:@[\d.]+)? check <folder>` and fix every FAIL\.$/, '']] },
+  working: {
+    sentences: [
+      [/^- Before the report, run `npx (?:-y )?viasocket-apps(?:@[\d.]+)? check <folder>` and fix every FAIL\.$/, ''],
+      // A VIASOCKET-PENDING mark is made only by the page about problem reports, which the plugin does not ship.
+      [/^- what waits on viaSocket: each `VIASOCKET-PENDING` mark and its `requestId`;$/, ''],
+      [/^- what is UNTESTED, and why it never ran;$/, '- what is UNTESTED, and why it never ran.'],
+    ],
+  },
 }
 
 // What may not be left on any page of the plugin copy. A sentence that matches one of the first three goes (a code
