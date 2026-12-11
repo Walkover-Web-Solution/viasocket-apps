@@ -5,10 +5,9 @@ Back to the skill: ../SKILL.md
 Contents: 1. The viaSocket MCP server, already signed in; 2. A token they paste, for every other agent; Using the token; Rules for the token; Which workspace
 
 `VIASOCKET_AGENT_TOKEN` is the developer's own viaSocket token. It signs what belongs to the product itself rather
-than to one of its end users: the product's own automations (my-automations.md),
-its MCP server (docs/mcp-api-reference.md) and its plug (plugs.md).
-Calls for the end users never carry it. The product's keys (setup.md) sign those,
-and the keys do not work in the token's place.
+than to one of its end users: the product's own automations (my-automations.md) and
+its MCP server (docs/mcp-api-reference.md). Calls for the end users never carry it. The product's keys
+(setup.md) sign those, and the keys do not work in the token's place.
 
 This page holds the two ways to the token, in the order to try them, and how to check each one, how calls carry the
 token, its rules, and which workspace it belongs to. What to do when a way fails is "3. Sign in" on working.md.
@@ -20,8 +19,7 @@ It is connected when your tool list has `get_org_details_by_token` (a client may
 its `quickstart-viasocket-developer-hub` first: it names the guide for the task.
 
 The page of the work says which of its tools each call goes through:
-my-automations.md ("The calls") and the plug guides of
-plugs.md.
+my-automations.md ("The calls").
 
 Check you are in with `get_org_details_by_token`: it answers `data.org.id`. An error that says to sign in, or an empty
 answer, means the connector's sign-in lapsed. Say in one line that the sign-in needs doing again, without explaining

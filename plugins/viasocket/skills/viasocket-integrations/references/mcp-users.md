@@ -55,8 +55,9 @@ Every call answers JSON: `{ "success": true, "message": "…", "data": … }`, o
 
 1. **The user's token,** from your backend, with the user's embed token as it is (no `Bearer`):
 
-   ```bash
-   curl -s https://flow-api.viasocket.com/embed/mcp/token -H "Authorization: <the user's embed token>"
+   ```
+   GET https://flow-api.viasocket.com/embed/mcp/token
+   Authorization: <the user's embed token>
    ```
 
    ```json
@@ -157,9 +158,13 @@ take the ids kept from the first save, so nothing is made twice.
 
 Test one user's server as a client, with a key its `validationUrl` accepts:
 
-```bash
-curl -s -X POST "<the server's URL>" -H "content-type: application/json" -H "accept: application/json, text/event-stream" \
-  -H "Authorization: Bearer <a key>" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+POST <the server's URL>
+content-type: application/json
+accept: application/json, text/event-stream
+Authorization: Bearer <a key>
+
+{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}
 ```
 
 Then send the same with `"method":"tools/call","params":{"name":"<tool>","arguments":{...}}`, once per tool. The

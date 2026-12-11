@@ -20,7 +20,7 @@ project in their viaSocket workspace and writes keys to `.env`. Put the details 
 viaSocket's calls need a sign-in. A job may need one or both of these:
 
 - **The product's three keys,** for anything the product's users do: setup.md
-- **The developer's own token,** for the product's own automations, plug or MCP server:
+- **The developer's own token,** for the product's own automations or MCP server:
   agent-access.md
 
 Each page lists its ways to sign in, in the order to try them. If one fails, say so in one line and give the

@@ -1,7 +1,7 @@
 {
   "name": "viasocket",
   "displayName": "viaSocket",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "description": "viaSocket for Claude: connect 2,300+ apps, build automations, and add AI agents, AI memory and an MCP server to a product. Bundles the viaSocket MCP connector and the viaSocket integrations skill.",
   "author": {
     "name": "viaSocket",

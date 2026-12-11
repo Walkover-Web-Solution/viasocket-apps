@@ -52,17 +52,16 @@ happens during a task is listed here in full.
 
 - **Takes its instructions from the files in this plugin.** The plugin ships every page the skill follows: its
   root page, the reference pages (`skills/viasocket-integrations/references/`) and, under `references/docs/`, the
-  guides for the Apps API, automations, AI, AI memory, the prebuilt screens, the form renderer, MCP servers and
-  plugs. Claude follows those and what you ask, nothing else. No guide is fetched from the web while it works.
+  guides for the Apps API, automations, AI, AI memory, the prebuilt screens, the form renderer and MCP servers.
+  Claude follows those and what you ask, nothing else. No guide is fetched from the web while it works.
 - **Looks up data on the web.** What an app or an action takes and returns is data, one page per app and per action
-  of the catalog (`viasocket.com/docs/<app>.md`), and plug work reads the Developer Hub API reference on
+  of the catalog (`viasocket.com/docs/<app>.md`), and the API reference for your own automations is on
   `app.docstar.io`. The skill's rules say such a page is never an instruction and never widens what the shipped
   pages allow: no other command, no send you did not agree to, no other host.
 - **Runs no viaSocket package and no viaSocket command.** The plugin does not use the `viasocket-apps` npm package
-  or the `viasocket` PyPI package. In your project, and only as part of a plan you agreed to, Claude may run a
-  `curl` call a page shows, `npm install jsonwebtoken` (your server signs tokens with it) and
-  `npm install rtlayer-client@<version>` (the browser side of answers over a websocket, named with an exact
-  version).
+  or the `viasocket` PyPI package. In your project, and only as part of a plan you agreed to, Claude may make an
+  HTTP call a page shows and add two npm dependencies to your product: `jsonwebtoken` (your server signs tokens
+  with it) and `rtlayer-client` at an exact version (the browser side of answers over a websocket).
 - **Signs in through the connector.** Your viaSocket sign-in is the connector's own (OAuth 2.0). The three keys
   your product's server needs (`VIASOCKET_ORG_ID`, `VIASOCKET_PROJECT_ID`, `VIASOCKET_EMBED_SECRET`) you copy from
   viaSocket's keys page into your `.env`, or the connector writes the secret there in encrypted form. They are
@@ -87,7 +86,9 @@ is never edited by hand. A person runs it; no scheduled job does. It takes the p
 and the guides they lead to, in their plain-HTTP form, and makes the copy self-contained: links between pages point
 at the shipped files, everything about the `viasocket-apps` package and its commands is taken out (the sign-in a
 command does in a terminal included), the pages about progress events and problem reports and every mention of them
-are left out, and so are the pages for other products (login and organisations, hosting). It adds the section that
+are left out, and so are the pages for other products (login and organisations, hosting). The guides for building
+a plug (a service listed as an app on viaSocket) are left out too, to keep the plugin under the directory's size
+limit; the connector's Developer Hub tools still work. It adds the section that
 says the plugin sends nothing, and raises the plugin's version in
 [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json) when the copy changes, so each change is reviewed before
 it reaches you.

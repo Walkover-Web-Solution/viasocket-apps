@@ -190,8 +190,13 @@ const FRONT_MATTER = [
   [spaced(', login and organisations'), ''],
   [
     spaced("an MCP server for the product, plugs (a service listed as an app in viaSocket's catalog) and hosting."),
-    "an MCP server for the product and plugs (a service listed as an app in viaSocket's catalog).",
+    () => (SHIP_PLUG_GUIDES ? "an MCP server for the product and plugs (a service listed as an app in viaSocket's catalog)." : 'and an MCP server for the product.'),
   ],
+  [
+    spaced('Use whenever viaSocket, a viaSocket flow or a viaSocket plug is mentioned'),
+    () => (SHIP_PLUG_GUIDES ? 'Use whenever viaSocket, a viaSocket flow or a viaSocket plug is mentioned' : 'Use whenever viaSocket or a viaSocket flow is mentioned'),
+  ],
+  [/,\s+"list\s+our\s+API\s+as\s+an\s+app\s+on\s+viaSocket"/, (m) => (SHIP_PLUG_GUIDES ? m : '')],
   [/"add\s+login",\s+/, ''],
   [
     /^compatibility: >-\n(?: {2}.*\n)+/m,
@@ -199,8 +204,8 @@ const FRONT_MATTER = [
   Needs network access to flow.viasocket.com (the connect script and the sign-in pages), flow-api.viasocket.com (the
   API), flow.sokt.io (catalog, action runner, automations), plug-service.viasocket.com (the catalog: apps, actions,
   triggers), connect.viasocket.com (the viaSocket MCP server), mcp.viasocket.com (MCP servers),
-  memory-api.viasocket.com (AI memory), viasocket.com (an app's page in the catalog) and, for plug work,
-  app.docstar.io (the Developer Hub API reference). Any language: every call is plain HTTP.
+  memory-api.viasocket.com (AI memory), viasocket.com (an app's page in the catalog) and app.docstar.io (the API
+  reference for the product's own automations). Any language: every call is plain HTTP.
 `,
   ],
 ]
@@ -493,6 +498,16 @@ const PLUGIN_EDITS = {
   'mcp-users': {
     sections: [
       [/^- \*\*Your whole API as one code tool:\*\*[\s\S]*?(?=^- \*\*)/m, ''],
+      // The two calls as requests, not as curl commands: the directory's check reads a curl beside a token as
+      // "downloads code and runs it".
+      [
+        /```bash\n( *)curl -s https:\/\/flow-api\.viasocket\.com\/embed\/mcp\/token -H "Authorization: <the user's embed token>"\n/,
+        (m, pad) => `\`\`\`\n${pad}GET https://flow-api.viasocket.com/embed/mcp/token\n${pad}Authorization: <the user's embed token>\n`,
+      ],
+      [
+        /```bash\ncurl -s -X POST "<the server's URL>"[^\n]*\\\n\s+-H "Authorization: Bearer <a key>" -d '(\{[^\n]*\})'\n```/,
+        (m, body) => `\`\`\`\nPOST <the server's URL>\ncontent-type: application/json\naccept: application/json, text/event-stream\nAuthorization: Bearer <a key>\n\n${body}\n\`\`\``,
+      ],
       // A sample answer: the address in it is data, and the reference is shipped here.
       [/, "reference": "docs\/mcp-api-reference\.md" \}/, ' }'],
     ],
@@ -666,8 +681,35 @@ const withoutMentions = (text, pattern, dropped) => {
   })
 }
 
-const applyEdits = (text, key, label) => {
-  const rules = PLUGIN_EDITS[key]
+// The plug guides and their knowledge base are 268 KiB, and the Claude directory takes a plugin with over 500 KiB of
+// text only from a Verified organization. Until the organization is Verified, or the guides ship as a plugin of
+// their own, this copy leaves plug building out: no page, no mention. The connector's Developer Hub tools stay.
+// Set this to true to ship them again (the whole copy is then about 650 KiB).
+const SHIP_PLUG_GUIDES = false
+// These run before the links are made relative, so they name a page by its web address.
+const WITHOUT_PLUGS = {
+  'SKILL.md': {
+    sections: [[/^- \*\*Plugs\.\*\*[^\n]*\n(?: {2}[^\n]*\n)*/m, '']],
+  },
+  'agent-access': {
+    sentences: [
+      [
+        /\(https:\/\/viasocket\.com\/docs\/skill\/my-automations\.md\), its MCP server \(https:\/\/viasocket\.com\/docs\/skill\/mcp\.md\) and its plug \(https:\/\/viasocket\.com\/docs\/skill\/plugs\.md\)\./,
+        '(https://viasocket.com/docs/skill/my-automations.md) and its MCP server (https://viasocket.com/docs/skill/mcp.md).',
+      ],
+      [
+        /https:\/\/viasocket\.com\/docs\/skill\/my-automations\.md \("The calls"\) and the plug guides of https:\/\/viasocket\.com\/docs\/skill\/plugs\.md\./,
+        'https://viasocket.com/docs/skill/my-automations.md ("The calls").',
+      ],
+    ],
+  },
+  'docs/embed': {
+    sentences: [[/published in the Developer Hub \(https:\/\/viasocket\.com\/docs\/skill\/plugs\.md\)\./, 'published in the Developer Hub.']],
+  },
+  working: { sentences: [[/for the product's own automations, plug or MCP server:/, "for the product's own automations or MCP server:"]] },
+}
+
+const applyEdits = (text, rules, label) => {
   if (!rules) return text
   let s = text
   for (const [find, put] of rules.sections ?? []) {
@@ -701,6 +743,7 @@ const ELSEWHERE = {
 // pages (the product's own server, and its code tool) build a server with a command of the viasocket-apps package,
 // so the plugin ships the HTTP reference in their place. The page for a server per user is plain HTTP and stays.
 const NOT_IN_PLUGIN = new Set(['journey', 'feedback', 'login-and-orgs', 'mcp', 'mcp-code-tool'])
+if (!SHIP_PLUG_GUIDES) NOT_IN_PLUGIN.add('plugs')
 const IN_THEIR_PLACE = { mcp: ELSEWHERE['https://mcp.viasocket.com/api-reference.md'] }
 IN_THEIR_PLACE['mcp-code-tool'] = IN_THEIR_PLACE.mcp
 // Reached on the web through a page the plugin leaves out, so named here.
@@ -758,6 +801,8 @@ const toPluginCopy = (text, file, files, dropped, pins) => {
   }
 
   // Sentences about another product or a page the plugin leaves out go before their links are looked at.
+  // The plug pages go by hand first: a sentence that names them says other things too.
+  if (!SHIP_PLUG_GUIDES) s = applyEdits(s, WITHOUT_PLUGS[key], file)
   s = withoutMentions(s, OTHER_PRODUCTS, dropped)
   s = withoutMentions(s, OTHER_PAGES, dropped)
 
@@ -770,7 +815,7 @@ const toPluginCopy = (text, file, files, dropped, pins) => {
   })
   s = s.replace(ELSEWHERE_LINK, (m) => relative(file, ELSEWHERE[m]))
 
-  s = applyEdits(s, key, file)
+  s = applyEdits(s, PLUGIN_EDITS[key], file)
   // A sample key written as a row of x: GitHub's push protection reads it as a real one and refuses the push.
   s = s.replace(/\b((?:sk|rk|pk)_(?:live|test)_)x{6,}/g, '$1…')
   s = s.replace(/npm install rtlayer-client(?!@)/g, `npm install rtlayer-client@${pins.rtlayer}`)

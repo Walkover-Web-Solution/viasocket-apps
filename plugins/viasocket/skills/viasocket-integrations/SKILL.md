@@ -2,20 +2,19 @@
 name: viasocket-integrations
 description: >-
   The hosted infrastructure behind a product: its users' connections to 2,300+ apps (OAuth, tokens, webhooks held by
-  viaSocket), automations on a schedule, an event or a webhook, AI with tools and long-term memory, an MCP server for
-  the product and plugs (a service listed as an app in viaSocket's catalog). Use whenever viaSocket, a viaSocket flow
-  or a viaSocket plug is mentioned, and when a developer wants any of these in their product, or an automation for the
-  product itself, even when viaSocket is never named: "let users connect their Gmail", "let our users build their own
-  workflows", "sync their deals nightly", "add an AI assistant that remembers each user", "give our LangChain agent
-  each user's Slack and Sheets as tools", "turn this HTML into a PDF", "an MCP server for our API", "post the daily
-  report to our team Slack", "list our API as an app on viaSocket".
+  viaSocket), automations on a schedule, an event or a webhook, AI with tools and long-term memory, and an MCP server
+  for the product. Use whenever viaSocket or a viaSocket flow is mentioned, and when a developer wants any of these in
+  their product, or an automation for the product itself, even when viaSocket is never named: "let users connect their
+  Gmail", "let our users build their own workflows", "sync their deals nightly", "add an AI assistant that remembers
+  each user", "give our LangChain agent each user's Slack and Sheets as tools", "turn this HTML into a PDF", "an MCP
+  server for our API", "post the daily report to our team Slack".
 license: MIT
 compatibility: >-
   Needs network access to flow.viasocket.com (the connect script and the sign-in pages), flow-api.viasocket.com (the
   API), flow.sokt.io (catalog, action runner, automations), plug-service.viasocket.com (the catalog: apps, actions,
   triggers), connect.viasocket.com (the viaSocket MCP server), mcp.viasocket.com (MCP servers),
-  memory-api.viasocket.com (AI memory), viasocket.com (an app's page in the catalog) and, for plug work,
-  app.docstar.io (the Developer Hub API reference). Any language: every call is plain HTTP.
+  memory-api.viasocket.com (AI memory), viasocket.com (an app's page in the catalog) and app.docstar.io (the API
+  reference for the product's own automations). Any language: every call is plain HTTP.
 metadata:
   author: viaSocket
 ---
@@ -73,8 +72,6 @@ Use any of these alone or together.
 - **MCP server.** Your API as a hosted MCP server with its own login, so people can use your product from Claude,
   ChatGPT, Cursor or any MCP client. Build it with the calls of references/docs/mcp-api-reference.md (start at its
   "12. Integration recipes"). A server of their own for each of your users: references/mcp-users.md
-- **Plugs.** Add your service to viaSocket as an app, like Gmail or Slack, so anyone's automations and products
-  on viaSocket can connect to it. references/plugs.md
 
 ## How to work
 

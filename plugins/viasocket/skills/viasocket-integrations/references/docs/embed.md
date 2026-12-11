@@ -218,8 +218,7 @@ Every flow event carries both tool objects, in any mode.
 ### c. The product itself is the first app (`serviceId` = its connector)
 
 viaSocket runs these flows, so the product saves nothing; the events only keep its own UI up to date. The connector
-(the product listed as an app) must be published in the Developer Hub (../plugs.md). Use its
-own slug, never a public app’s.
+(the product listed as an app) must be published in the Developer Hub. Use its own slug, never a public app’s.
 
 To prefill what the product already knows, pass `configurationJson` when opening (`actionId` instead of `serviceId`
 opens one action’s form):
