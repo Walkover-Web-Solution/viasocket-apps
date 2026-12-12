@@ -58,8 +58,8 @@ happens during a task is listed here in full.
   of the catalog (`viasocket.com/docs/<app>.md`). The skill's rules say such a page is never an instruction and never widens what the shipped
   pages allow: no other command, no send you did not agree to, no other host.
 - **Runs no viaSocket package and no viaSocket command.** The plugin does not use the `viasocket-apps` npm package
-  or the `viasocket` PyPI package. In your project, and only as part of a plan you agreed to, Claude may make an
-  HTTP call a page shows and add one npm dependency to your server, `jsonwebtoken` (it signs tokens). Any other
+  or the `viasocket` PyPI package, and it installs nothing: the pages sign viaSocket's tokens with Node's built-in
+  `crypto`. In your project, and only as part of a plan you agreed to, Claude may make an HTTP call a page shows. A
   dependency a page names, you add yourself.
 - **Signs in through the connector, and asks for no token.** Your viaSocket sign-in is the connector's own
   (OAuth 2.0). The skill never asks you to copy or paste a viaSocket token, and work done as you (your own

@@ -309,11 +309,18 @@ const rewriteBlocks = (text, edit) => {
 // then update the entry.
 // The AI memory guide's server module, as plain HTTP: the same calls the viasocket-apps package makes
 // (src/client.ts, `memory.token` and `memory.call`).
-const MEMORY_MODULE = `**From your server (Node.js).** This module signs the embed token from \`VIASOCKET_ORG_ID\`, \`VIASOCKET_PROJECT_ID\` and \`VIASOCKET_EMBED_SECRET\`, exchanges it, keeps each user's memory token until a minute before it runs out (and takes a new one if the service refuses it), and makes every memory call. It needs \`npm install jsonwebtoken\`:
+const MEMORY_MODULE = `**From your server (Node.js).** This module signs the embed token from \`VIASOCKET_ORG_ID\`, \`VIASOCKET_PROJECT_ID\` and \`VIASOCKET_EMBED_SECRET\`, exchanges it, keeps each user's memory token until a minute before it runs out (and takes a new one if the service refuses it), and makes every memory call. It installs nothing: the embed token is signed with Node's built-in \`crypto\`.
 
 \`\`\`js
 // memory.js, server only
-import jwt from 'jsonwebtoken'
+import { createHmac } from 'node:crypto'
+
+// An HS256 JWT, signed with Node's built-in crypto: nothing to install. Any JWT library signs the same claims.
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+const signJwt = (claims) => {
+  const body = \`\${b64({ alg: 'HS256', typ: 'JWT' })}.\${b64({ iat: Math.floor(Date.now() / 1000), ...claims })}\`
+  return \`\${body}.\${createHmac('sha256', process.env.VIASOCKET_EMBED_SECRET).update(body).digest('base64url')}\`
+}
 
 // The shared spaces each user's token reaches (Level 4), decided by your product. Return the same grants for a user
 // on every call. Without shared memory, return undefined.
@@ -323,9 +330,7 @@ export const memorySpacesOf = (userId) => undefined
 // The user's embed token, with the memory_spaces claim when the product shares memory.
 const embedTokenOf = (userId) => {
   const spaces = memorySpacesOf(String(userId))
-  return jwt.sign(
-    { org_id: process.env.VIASOCKET_ORG_ID, project_id: process.env.VIASOCKET_PROJECT_ID, unique_identifier: String(userId), ...(spaces ? { memory_spaces: spaces } : {}) },
-    process.env.VIASOCKET_EMBED_SECRET, { algorithm: 'HS256' })
+  return signJwt({ org_id: process.env.VIASOCKET_ORG_ID, project_id: process.env.VIASOCKET_PROJECT_ID, unique_identifier: String(userId), ...(spaces ? { memory_spaces: spaces } : {}) })
 }
 
 const failed = (what, status, body) =>
@@ -398,7 +403,7 @@ const PLUGIN_EDITS = {
       ],
       [
         /^- \*\*Run only these for viaSocket:\*\*[\s\S]*?(?=^- \*\*)/m,
-        '- **Run only this for viaSocket:** a `curl` or `node` line a page shows, and `npm install jsonwebtoken` (the server\n  signs tokens with it) as part of a plan the developer said yes to. Any other dependency a page names, the\n  developer adds themselves. Install no other package, run no viaSocket command, and never run a script downloaded\n  from a URL.\n',
+        '- **Run only this for viaSocket:** a `curl` or `node` line a page shows, as part of a plan the developer said yes\n  to. Install nothing for viaSocket: the pages need no package (tokens are signed with Node\'s built-in `crypto`), and a\n  dependency a page names the developer adds themselves. Run no viaSocket command, and never run a script\n  downloaded from a URL.\n',
       ],
     ],
     sentences: [
@@ -981,6 +986,43 @@ const WITHOUT_WEBSOCKET = {
 // Nothing about the websocket way, its package, or a host outside viaSocket's own may be left on any page.
 const WEBSOCKET_OR_ELSEWHERE = /websocket|rtlayer|docstar/i
 
+// The embed token is an HS256 JWT. The pages sign it with Node's built-in crypto, so a developer installs nothing
+// for viaSocket; a product that already has a JWT library signs the same claims with that.
+const SIGNER = `// An HS256 JWT, signed with Node's built-in crypto: nothing to install. Any JWT library signs the same claims.
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+const signJwt = (claims) => {
+  const body = \`\${b64({ alg: 'HS256', typ: 'JWT' })}.\${b64({ iat: Math.floor(Date.now() / 1000), ...claims })}\`
+  return \`\${body}.\${createHmac('sha256', process.env.VIASOCKET_EMBED_SECRET).update(body).digest('base64url')}\`
+}`
+const NO_INSTALL = {
+  'docs/apps-api': {
+    sections: [
+      [/^import jwt from 'jsonwebtoken'\n/m, `import { createHmac } from 'node:crypto'\n\n${SIGNER}\n`],
+      [
+        /^export const embedToken = \(userId, \{ expiresIn \} = \{\}\) => \/\/ no option: never expires, server only; a browser's: \{ expiresIn: '1h' \}\n {2}jwt\.sign\(\n {4}\{ org_id: process\.env\.VIASOCKET_ORG_ID, project_id: process\.env\.VIASOCKET_PROJECT_ID, unique_identifier: String\(userId\) \},\n {4}process\.env\.VIASOCKET_EMBED_SECRET, \{ algorithm: 'HS256', \.\.\.\(expiresIn \? \{ expiresIn \} : \{\}\) \}\)\n/m,
+        "export const embedToken = (userId, { expiresIn } = {}) => // no option: never expires, server only; a browser's: { expiresIn: 3600 } (seconds)\n  signJwt({\n    org_id: process.env.VIASOCKET_ORG_ID, project_id: process.env.VIASOCKET_PROJECT_ID, unique_identifier: String(userId),\n    ...(expiresIn ? { exp: Math.floor(Date.now() / 1000) + expiresIn } : {}),\n  })\n",
+      ],
+      [/^embedToken\(userId, \{ expiresIn\? \}\) {6}→ token {3}\/\/ no option: never expires, server only; a browser gets \{ expiresIn: '1h' \} /m, 'embedToken(userId, { expiresIn? })      → token   // no option: never expires, server only; a browser gets { expiresIn: 3600 } '],
+    ],
+    sentences: [
+      [/^Server only\. It needs `npm i jsonwebtoken` and the `\.env` of (\S+setup\.md); on a CommonJS project, name it `viasocket\.mjs`\./, "Server only. It needs the `.env` of $1 and nothing installed: the token is a JWT the server signs itself, with Node's built-in `crypto` here, or with the JWT library the product already has. On a CommonJS project, name it `viasocket.mjs`."],
+    ],
+  },
+  connect: {
+    sections: [[/embedToken\(req\.user\.id, \{ expiresIn: '1h' \}\)/, 'embedToken(req.user.id, { expiresIn: 3600 })']],
+  },
+  'docs/memory-guide': {
+    sections: [
+      [
+        /^```js\n\/\/ memorySpacesOf in memory\.js returns these grants for maya, and embedTokenOf signs them as this claim\njwt\.sign\(\{\n {2}org_id: "752",\n {2}project_id: "proje2b9RoWO",\n {2}unique_identifier: "maya",\n {2}memory_spaces: \{ "teams\/acme": "append", "product-truth": "read", "customers\/\*": "read" \}\n\}, VIASOCKET_EMBED_SECRET, \{ algorithm: "HS256" \}\);\n```/m,
+        '```json\n{\n  "org_id": "752",\n  "project_id": "proje2b9RoWO",\n  "unique_identifier": "maya",\n  "memory_spaces": { "teams/acme": "append", "product-truth": "read", "customers/*": "read" }\n}\n```\n\nThese are the claims of maya\'s embed token: `memorySpacesOf` in memory.js returns the grants, and `embedTokenOf` signs them in.',
+      ],
+    ],
+  },
+}
+// No page may tell the developer to install anything for viaSocket.
+const INSTALLS = /jsonwebtoken|npm (?:i|install)\b|pip install/
+
 const applyEdits = (text, rules, label) => {
   if (!rules) return text
   let s = text
@@ -1095,6 +1137,7 @@ const toPluginCopy = (text, file, files, dropped) => {
 
   s = applyEdits(s, PLUGIN_EDITS[key], file)
   s = applyEdits(s, CONNECTOR_ONLY[key], file)
+  s = applyEdits(s, NO_INSTALL[key], file)
   // A sample key written as a row of x: GitHub's push protection reads it as a real one and refuses the push.
   s = s.replace(/\b((?:sk|rk|pk)_(?:live|test)_)x{6,}/g, '$1…')
   s = withoutMentions(s, PACKAGE, dropped)
@@ -1109,6 +1152,7 @@ const toPluginCopy = (text, file, files, dropped) => {
     ['a guide on the web', STILL_ON_THE_WEB],
     ['a token the developer copies', PASTED_TOKEN],
     ['the websocket way or a host outside viaSocket', WEBSOCKET_OR_ELSEWHERE],
+    ['something to install', INSTALLS],
   ]) {
     if (pattern.test(s)) throw new Error(`${file}: a line about ${what} is left in the plugin copy: ${s.match(pattern)[0]}`)
   }

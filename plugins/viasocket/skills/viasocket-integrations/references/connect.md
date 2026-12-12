@@ -21,7 +21,7 @@ product's login. The token goes to the browser; the secret never does.
 
 ```js
 app.get('/api/viasocket/token', requireLogin, async (req, res) => {
-  const token = embedToken(req.user.id, { expiresIn: '1h' }) // without expiresIn it never expires
+  const token = embedToken(req.user.id, { expiresIn: 3600 }) // without expiresIn it never expires
   const slugs = String(req.query.apps || '').split(',').filter(Boolean) // ?apps=slack,google-sheets
   const serviceIds = Object.fromEntries(
     await Promise.all(slugs.map(async (s) => [s, await serviceIdFor(req.user.id, s)]))

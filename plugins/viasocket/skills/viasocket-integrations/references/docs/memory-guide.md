@@ -67,11 +67,18 @@ export MEM=https://memory-api.viasocket.com
 export TOKEN=<memory token>
 ```
 
-**From your server (Node.js).** This module signs the embed token from `VIASOCKET_ORG_ID`, `VIASOCKET_PROJECT_ID` and `VIASOCKET_EMBED_SECRET`, exchanges it, keeps each user's memory token until a minute before it runs out (and takes a new one if the service refuses it), and makes every memory call. It needs `npm install jsonwebtoken`:
+**From your server (Node.js).** This module signs the embed token from `VIASOCKET_ORG_ID`, `VIASOCKET_PROJECT_ID` and `VIASOCKET_EMBED_SECRET`, exchanges it, keeps each user's memory token until a minute before it runs out (and takes a new one if the service refuses it), and makes every memory call. It installs nothing: the embed token is signed with Node's built-in `crypto`.
 
 ```js
 // memory.js, server only
-import jwt from 'jsonwebtoken'
+import { createHmac } from 'node:crypto'
+
+// An HS256 JWT, signed with Node's built-in crypto: nothing to install. Any JWT library signs the same claims.
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+const signJwt = (claims) => {
+  const body = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ iat: Math.floor(Date.now() / 1000), ...claims })}`
+  return `${body}.${createHmac('sha256', process.env.VIASOCKET_EMBED_SECRET).update(body).digest('base64url')}`
+}
 
 // The shared spaces each user's token reaches (Level 4), decided by your product. Return the same grants for a user
 // on every call. Without shared memory, return undefined.
@@ -81,9 +88,7 @@ export const memorySpacesOf = (userId) => undefined
 // The user's embed token, with the memory_spaces claim when the product shares memory.
 const embedTokenOf = (userId) => {
   const spaces = memorySpacesOf(String(userId))
-  return jwt.sign(
-    { org_id: process.env.VIASOCKET_ORG_ID, project_id: process.env.VIASOCKET_PROJECT_ID, unique_identifier: String(userId), ...(spaces ? { memory_spaces: spaces } : {}) },
-    process.env.VIASOCKET_EMBED_SECRET, { algorithm: 'HS256' })
+  return signJwt({ org_id: process.env.VIASOCKET_ORG_ID, project_id: process.env.VIASOCKET_PROJECT_ID, unique_identifier: String(userId), ...(spaces ? { memory_spaces: spaces } : {}) })
 }
 
 const failed = (what, status, body) =>
@@ -407,15 +412,16 @@ The next similar task ("I was charged twice this month") gets the lesson in its 
 
 Each user always gets their own space. To share memory, grant more spaces in the embed token your backend signs, with the `memory_spaces` claim:
 
-```js
-// memorySpacesOf in memory.js returns these grants for maya, and embedTokenOf signs them as this claim
-jwt.sign({
-  org_id: "752",
-  project_id: "proje2b9RoWO",
-  unique_identifier: "maya",
-  memory_spaces: { "teams/acme": "append", "product-truth": "read", "customers/*": "read" }
-}, VIASOCKET_EMBED_SECRET, { algorithm: "HS256" });
+```json
+{
+  "org_id": "752",
+  "project_id": "proje2b9RoWO",
+  "unique_identifier": "maya",
+  "memory_spaces": { "teams/acme": "append", "product-truth": "read", "customers/*": "read" }
+}
 ```
+
+These are the claims of maya's embed token: `memorySpacesOf` in memory.js returns the grants, and `embedTokenOf` signs them in.
 
 | Access | May |
 | --- | --- |

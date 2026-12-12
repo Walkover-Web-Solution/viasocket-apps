@@ -15,7 +15,7 @@ listApps({ offset?, category? })        → [{ appslugname, name, iconurl, categ
 listEvents(slug)                        → { service, actions: [...], triggers: [...] } | null   // each with input_schema, for a form; null: nothing published
 
 // one user: signed with the embed token inside, except runAction, runCode and sampleEvent
-embedToken(userId, { expiresIn? })      → token   // no option: never expires, server only; a browser gets { expiresIn: '1h' } (../connect.md)
+embedToken(userId, { expiresIn? })      → token   // no option: never expires, server only; a browser gets { expiresIn: 3600 } (../connect.md)
 listActions(userId, slug, { type? })    → { service_id, actions: [{ key, name, type, version, versions, action_id, pauses, … }] }   // type "trigger" for triggers; pauses: null, or why a step with it waits
 serviceIdFor(userId, slug)              → service_id   // for the Connect popup, the prebuilt UI and a product’s own OAuth app
 listConnections(userId)                 → [{ id: auth_id, auth_row_id, service_id, service_name, connection_label, isExpired, … }]   // no identifier key
@@ -35,7 +35,7 @@ renameFlow(userId, scriptId, { title?, description?, meta? })
 
 ## The module
 
-Server only. It needs `npm i jsonwebtoken` and the `.env` of ../setup.md; on a CommonJS project, name it `viasocket.mjs`.
+Server only. It needs the `.env` of ../setup.md and nothing installed: the token is a JWT the server signs itself, with Node's built-in `crypto` here, or with the JWT library the product already has. On a CommonJS project, name it `viasocket.mjs`.
 
 **In another language,** port it as is: each function’s URL and body are in its code (keep the id in
 `sampleEvent`’s URL), and `https://flow-api.viasocket.com` calls send `embedToken(userId)` as `authorization`. Send your
@@ -43,17 +43,25 @@ own `User-Agent`: the catalog host refuses some libraries’ default one (Python
 
 ```js
 // viasocket.js (or viasocket.mjs)
-import jwt from 'jsonwebtoken'
+import { createHmac } from 'node:crypto'
+
+// An HS256 JWT, signed with Node's built-in crypto: nothing to install. Any JWT library signs the same claims.
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
+const signJwt = (claims) => {
+  const body = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ iat: Math.floor(Date.now() / 1000), ...claims })}`
+  return `${body}.${createHmac('sha256', process.env.VIASOCKET_EMBED_SECRET).update(body).digest('base64url')}`
+}
 
 const API = 'https://flow-api.viasocket.com'
 const RUN = 'https://flow.sokt.io'
 const SERVICES = '/embed/services' // the readable routes: an app by its slug, an action or trigger by its key
 const PLUGS = 'https://plug-service.viasocket.com'
 
-export const embedToken = (userId, { expiresIn } = {}) => // no option: never expires, server only; a browser's: { expiresIn: '1h' }
-  jwt.sign(
-    { org_id: process.env.VIASOCKET_ORG_ID, project_id: process.env.VIASOCKET_PROJECT_ID, unique_identifier: String(userId) },
-    process.env.VIASOCKET_EMBED_SECRET, { algorithm: 'HS256', ...(expiresIn ? { expiresIn } : {}) })
+export const embedToken = (userId, { expiresIn } = {}) => // no option: never expires, server only; a browser's: { expiresIn: 3600 } (seconds)
+  signJwt({
+    org_id: process.env.VIASOCKET_ORG_ID, project_id: process.env.VIASOCKET_PROJECT_ID, unique_identifier: String(userId),
+    ...(expiresIn ? { exp: Math.floor(Date.now() / 1000) + expiresIn } : {}),
+  })
 
 export async function apiCall(userId, method, path, body) {
   const response = await fetch(API + path, {
