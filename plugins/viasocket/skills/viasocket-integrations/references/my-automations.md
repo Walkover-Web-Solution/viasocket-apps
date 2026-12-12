@@ -113,9 +113,8 @@ step, so the builder keeps its context.
 An app without sign-in (`sign-in: none` on its page) has no connection to find or make. Send `"auth_id": "NoAuth"` to
 Options, Run Action, Sample Event, Save Trigger and Save Steps.
 
-Field docs and samples: `https://app.docstar.io/p/automations/llms.txt?collectionId=eInXd9-ETenX` and
-`https://app.docstar.io/p/app-catalog-and-connections/llms.txt?collectionId=eInXd9-ETenX` (each endpoint links its
-`.openapi.yml`). Fetch raw.
+Field docs and samples: the viaSocket MCP server's `get_viasocket_api_docs` tool (each endpoint links its
+`.openapi.yml`).
 
 **An empty answer is not proof.** A `flow.sokt.io/func` call with a missing or wrong token still answers HTTP 200,
 with `{ "flows": [] }`, `{ "error": {} }` or `null`. List Actions sent `service_id` instead of `serviceId` gives

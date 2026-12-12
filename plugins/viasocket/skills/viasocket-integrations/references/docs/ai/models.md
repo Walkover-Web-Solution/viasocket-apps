@@ -19,8 +19,8 @@ a tag does not, so code written on a tag keeps working and gets the better model
   balanced price. Move to the plain tag only when a run on real input came back wrong, and say which call needed it;
   `:best` only for high-stakes or long work. Each job its own tag: triage on `gtwy:classification:fast`, refund
   decisions on `gtwy:reasoning`.
-- **Which model ran**: the stream’s `start` event, the websocket answer and the webhook answer carry `model` (the
-  model) and `requested_model` (the tag). The sync reply carries neither.
+- **Which model ran**: the stream’s `start` event and the webhook answer carry `model` (the model) and
+  `requested_model` (the tag). The sync reply carries neither.
 - A model name still works in `model` (`gpt-6-luna`, `claude-sonnet-5-5`), for a product that must run one exact model.
 
 What each level runs today (checked 2026-12-05 through this API, every tag and level; price = the provider’s list

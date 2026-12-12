@@ -33,9 +33,10 @@ and can cite sources, and drives its own headless browser (open, click, type, sc
 them and no option turns them off: to keep it offline, say so in the prompt. The reply does not say whether the web
 was used — ask for source URLs in the prompt.
 
-- **The browser answers only with `delivery: "rtlayer"` or `"webhook"`.** On a sync call each browser call fails (“the browser did
+- **The browser answers only with `delivery: "webhook"`.** On a sync call each browser call fails (“the browser did
   not answer”), and retries end in a **502 after ~1 min** (the thread still records the failed answer). A backend job
-  with no screen listening sends with `webhook` (webhook.md), or with `rtlayer` and reads the answer from history (../ai.md, “Threads and history”). Reading/searching work on every path.
+  with no screen listening sends with `webhook` (webhook.md). Reading/searching work on
+  every path.
 - Browsing takes tens of seconds per page and click, more for a form.
 - The built-in AI ("Run AI Model") action in a flow reads and searches but does not browse (cut off by the run limit).
 
@@ -78,6 +79,6 @@ export async function ask(req, res) {
 | Symptom | Cause / fix |
 | --- | --- |
 | Tool never called / wrong values | `description` doesn’t say when, prompt doesn’t name it, or `fields` lack descriptions / the prompt doesn’t say where values come from. |
-| 502 after ~1 min / “browser did not answer” | Sync call using the browser. Send with `delivery: "rtlayer"` or `"webhook"`. |
+| 502 after ~1 min / “browser did not answer” | Sync call using the browser. Send with `delivery: "webhook"`. |
 
 END OF PAGE

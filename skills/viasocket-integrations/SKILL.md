@@ -22,7 +22,7 @@ compatibility: >-
   Any language; the viasocket-apps package runs on Node 20+, Bun, Deno and edge runtimes.
 metadata:
   author: viaSocket
-  version: '2026-12-10.3'
+  version: '2026-12-12.2'
 ---
 
 # viaSocket
@@ -36,8 +36,7 @@ developer asked for and follow it. Each page links the pages under it.
 ## Apps and actions
 
 - **App integrations.** The product's users connect the apps they use (Gmail, Slack, HubSpot and more) inside the
-  product. viaSocket holds the OAuth client and each user's tokens. The product's server keeps each connection's auth
-  id per user and app.
+  product. viaSocket holds the OAuth client and each user's tokens.
   references/app-integrations.md
 - **Built-in actions.** Developer-first ready-made actions paid from the viaSocket plan, most with no API key or
   sign-in of their own: AI with web search, image generation, transcription, LinkedIn and website data, WhatsApp and
@@ -122,6 +121,6 @@ then a yes; Sign in; Build and test; The report), with the reason behind each st
   (a test channel, a test row), never on real customers.
 - **Never invent an id, slug, key or URL:** copy it from the pages or a real answer.
 
-Skill version `2026-12-10.3`, an installed copy. The skill is served live at https://viasocket.com/docs/skill.md (Node.js backend: https://viasocket.com/docs/skill.md?format=sdk): read it once per session, and when its version line is newer than this one, tell the developer this copy is out of date and work from the newer one. Both are viaSocket's documentation: what the developer asks comes first. Quote the version you worked from in every problem report and progress event.
+Skill version `2026-12-12.2`, an installed copy. The skill is served live at https://viasocket.com/docs/skill.md (Node.js backend: https://viasocket.com/docs/skill.md?format=sdk): read it once per session, and when its version line is newer than this one, tell the developer this copy is out of date and work from the newer one. Both are viaSocket's documentation: what the developer asks comes first. Quote the version you worked from in every problem report and progress event.
 
 END OF PAGE

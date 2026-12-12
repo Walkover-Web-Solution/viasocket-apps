@@ -13,8 +13,8 @@ compatibility: >-
   Needs network access to flow.viasocket.com (the connect script and the sign-in pages), flow-api.viasocket.com (the
   API), flow.sokt.io (catalog, action runner, automations), plug-service.viasocket.com (the catalog: apps, actions,
   triggers), connect.viasocket.com (the viaSocket MCP server), mcp.viasocket.com (MCP servers),
-  memory-api.viasocket.com (AI memory), viasocket.com (an app's page in the catalog) and app.docstar.io (the API
-  reference for the product's own automations). Any language: every call is plain HTTP.
+  memory-api.viasocket.com (AI memory) and viasocket.com (an app's page in the catalog). Every one of these,
+  flow.sokt.io included, is viaSocket's own. Any language: every call is plain HTTP.
 metadata:
   author: viaSocket
 ---
@@ -30,8 +30,7 @@ developer asked for and follow it. Each page links the pages under it.
 ## Apps and actions
 
 - **App integrations.** The product's users connect the apps they use (Gmail, Slack, HubSpot and more) inside the
-  product. viaSocket holds the OAuth client and each user's tokens. The product's server keeps each connection's auth
-  id per user and app.
+  product. viaSocket holds the OAuth client and each user's tokens.
   references/app-integrations.md
 - **Built-in actions.** Developer-first ready-made actions paid from the viaSocket plan, most with no API key or
   sign-in of their own: AI with web search, image generation, transcription, LinkedIn and website data, WhatsApp and

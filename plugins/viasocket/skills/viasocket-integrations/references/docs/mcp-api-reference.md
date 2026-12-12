@@ -506,8 +506,7 @@ Deletes the server **and all of its tools**. Skills remain in the org library.
 A server can be served on the customer's own domain, e.g. `https://mcp.client.com/mcp` (or a root domain, `https://client.com/mcp`). One domain per server; a domain belongs to one server.
 
 - `PUT /api/mcp/:id/domain` `{ "domain": "mcp.client.com" }` sets it (replacing any other) with status `pending_dns`, and returns the DNS records the customer adds:
-  - root domain: `A @ 8.232.228.180`; subdomain: `CNAME <subdomain> mcp.docstar.io`;
-  - always: `TXT _docstar-verify[.<subdomain>] <verifyToken>` (proves ownership).
+  - an `A` record (root domain) or a `CNAME` record (subdomain), and a `TXT` record that proves ownership; the call's `records` list gives each one.
 - A background check (every 90 s; `POST /api/mcp/:id/domain/check` runs it now) moves it along: once the TXT matches and the domain resolves only to the white-label address (public DNS, no AAAA), it requests a Google-managed certificate and map entry (`issuing_cert`), then `active` once Google issues it (15-60 min). Active domains are re-checked daily; one whose DNS stops pointing here for 3 days is removed.
 - `DELETE /api/mcp/:id/domain` removes the map entry, the certificate and the domain. Deleting the server does the same.
 
@@ -517,11 +516,9 @@ Errors: 400 invalid domain (IP, wildcard, one of ours, not ownable); 409 used by
 
 On the custom domain, `/mcp` is the server; its own `/mcp/<id>`, `/connector/<slug>`, `/oauth/<id>/*` and OAuth discovery paths work too; everything else (other servers, `/api`, legacy SSE paths) is 404. OAuth discovery for `/mcp` is at `/.well-known/oauth-protected-resource/mcp` with `resource: https://<domain>/mcp`. Sign-in goes through `https://<domain>/oauth/<id>/callback`, so the customer's OAuth app must allow that redirect URI too.
 
-Configuration: `WHITELABEL_GCP_PROJECT` (turns the feature on, e.g. `via-socket-prod`), `WHITELABEL_CERT_MAP` (default `whitelabel-certmap`), `WHITELABEL_IP` (default `8.232.228.180`), `WHITELABEL_CNAME` (default `mcp.docstar.io`), `GOOGLE_APPLICATION_CREDENTIALS` (the onboarding service account's key file, mounted from a Kubernetes Secret).
-
 ### 5.7 `/.well-known` files (domain verification)
 
-Directories and app stores check that a host is yours by reading a file under `/.well-known`: Glama reads `glama.json`, OpenAI reads `openai-apps-challenge`. A server can hold its own such files, served at `https://<host>/.well-known/<name>` on its custom domain (section 5.6), and on one of our hosts whose `/mcp` short URL is that server (e.g. `mcp.docstar.io`).
+Directories and app stores check that a host is yours by reading a file under `/.well-known`: Glama reads `glama.json`, OpenAI reads `openai-apps-challenge`. A server can hold its own such files, served at `https://<host>/.well-known/<name>` on its custom domain (section 5.6), and on the viaSocket host whose `/mcp` short URL is that server.
 
 | Call | Body / notes |
 |---|---|
@@ -954,7 +951,7 @@ These are standard **Model Context Protocol** endpoints. Any MCP client library 
 1. If `:id` exactly matches a server's `slug`, that server is used.
 2. Otherwise the server id is everything before the first `-`. So `665f…5678-62818`, `665f…5678` and `665f…5678-anything` all resolve to `665f…5678`.
 
-The canonical URL returned by the API is `https://mcp.viasocket.com/mcp/{mcpServerId}-{orgId}`. A server with a slug (set with `slug` on create or update) is also at `https://mcp.viasocket.com/connector/{slug}` (and on every host that points here, e.g. `https://mcp.docstar.io/connector/{slug}`). A server with an active custom domain is at `https://<domain>/mcp` (section 5.6).
+The canonical URL returned by the API is `https://mcp.viasocket.com/mcp/{mcpServerId}-{orgId}`. A server with a slug (set with `slug` on create or update) is also at `https://mcp.viasocket.com/connector/{slug}`. A server with an active custom domain is at `https://<domain>/mcp` (section 5.6).
 
 ### 8.2 Streamable HTTP (recommended): `POST /mcp/:id`
 

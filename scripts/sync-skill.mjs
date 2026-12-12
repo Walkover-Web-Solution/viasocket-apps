@@ -204,8 +204,8 @@ const FRONT_MATTER = [
   Needs network access to flow.viasocket.com (the connect script and the sign-in pages), flow-api.viasocket.com (the
   API), flow.sokt.io (catalog, action runner, automations), plug-service.viasocket.com (the catalog: apps, actions,
   triggers), connect.viasocket.com (the viaSocket MCP server), mcp.viasocket.com (MCP servers),
-  memory-api.viasocket.com (AI memory), viasocket.com (an app's page in the catalog) and app.docstar.io (the API
-  reference for the product's own automations). Any language: every call is plain HTTP.
+  memory-api.viasocket.com (AI memory) and viasocket.com (an app's page in the catalog). Every one of these,
+  flow.sokt.io included, is viaSocket's own. Any language: every call is plain HTTP.
 `,
   ],
 ]
@@ -453,35 +453,6 @@ const PLUGIN_EDITS = {
       ],
     ],
   },
-  'own-oauth-app': {
-    sections: [
-      [
-        /^1\. \*\*Read what is there\.\*\*[\s\S]*?A user's embed token is refused\.\n/m,
-        '1. **Read what is there.** Make this read with the `service_id` from the app\'s page ("Find what to call" on\n   actions-and-events.md) and the developer\'s own token (agent-access.md). A user\'s embed token is refused.\n',
-      ],
-      [
-        /^4\. \*\*Save the two values,\*\* after the developer confirms step 3:\n[\s\S]*?- \*\*Otherwise, the page\.\*\* It signs the developer in, shows the redirect URL and takes the two values\. Ask once:/m,
-        '4. **Save the two values,** after the developer confirms step 3, on the page. It signs the developer in, shows the\n   redirect URL and takes the two values. Ask once:',
-      ],
-    ],
-    sentences: [
-      [/It reaches viaSocket only through the command or the page of step 4\./, 'It reaches viaSocket only through the page of step 4.'],
-      [/is undone at once with `--remove`\./, "is undone at once with the page's **Remove** button."],
-      [/ and, when you cannot run the command, using the page of step 4\./, ' and using the page of step 4.'],
-      [/ \(`Sorry, Flow not found!`\), which the command prints as `Not available yet`:/, ' (`Sorry, Flow not found!`):'],
-      [/With neither a command nor the two `\.env` values for that call, go to step 4's page\./, "Without the two `.env` values for that call, go to step 4's page."],
-      [
-        /Prefer the link step 1 printed after `or by hand:`, because it also carries `project=<VIASOCKET_PROJECT_ID>`\. Without the project,/,
-        'Add `&project=<VIASOCKET_PROJECT_ID>` to the link: without the project,',
-      ],
-      [/, with a `--user` of its own such as `oauth-app-test-user`\)/, ', as a test user of its own such as `oauth-app-test-user`)'],
-      [
-        /Until it is fixed, put sign-ins back on viaSocket's OAuth app: `npx (?:-y )?viasocket-apps(?:@[\d.]+)? oauth-app <app_slug> --remove`\./,
-        "Until it is fixed, put sign-ins back on viaSocket's OAuth app with the page's **Remove** button.",
-      ],
-      [/\*\*Back to viaSocket's OAuth app:\*\* `--remove`, or the page's \*\*Remove\*\* button\./, "**Back to viaSocket's OAuth app:** the page's **Remove** button."],
-    ],
-  },
   'test-connection': {
     sections: [[/^## 1\. From the terminal, before the product has a screen\n[\s\S]*?(?=^## 2\. )/m, '']],
     sentences: [
@@ -623,7 +594,7 @@ const OTHER_PRODUCTS = /36\s?blocks|embarko|msg91|login-and-orgs/i
 // index, skill-install and workspace-api are for a person or another kind of install. ai/claude-account runs a
 // product's AI on each user's Claude login token: not something a plugin in Claude's own directory should set up.
 const OTHER_PAGES = /viasocket\.com\/docs\/(?:index|skill-install|workspace-api|ai\/claude-account)\.md/
-const GUIDES_NOT_SHIPPED = new Set(['ai/claude-account'])
+const GUIDES_NOT_SHIPPED = new Set(['ai/claude-account', 'ai/websocket'])
 // A guide named by its web address after the links are made relative: it would be fetched, not read from the folder.
 const STILL_ON_THE_WEB = /viasocket\.com\/docs\/(?:plugs|skill|ai)\b|memory-api\.viasocket\.com\/guide|mcp\.viasocket\.com\/api-reference/
 const TERMINAL_LOGIN = /\bsetup command\b|viasocket-apps(?:@[\d.]+)? (?:setup|login)\b|\bways 2 and 3\b/i
@@ -722,6 +693,102 @@ const WITHOUT_PLUGS = {
 // token to copy or paste, and no call that reads one from the developer's machine: those calls go through the server.
 // OWN_PAGES replaces a page whole; `guard` must still be on the web page, so a rewrite there is noticed.
 const OWN_PAGES = {
+  // On the web (2026-12-12.2) this page runs `npx -y viasocket-apps oauth-app`; the plugin keeps the plain-HTTP page
+  // of its 1.0.15, whose one developer read goes through the viaSocket MCP server.
+  'own-oauth-app': {
+    guard: /^## Set it up$/m,
+    text: `# Their own OAuth app for an app
+
+Back to the skill: ../SKILL.md
+
+Contents: Rules; Steps; After it is saved
+
+The product's users sign in to an app, such as Slack or Google Sheets, through viaSocket's OAuth app. A product with
+its own OAuth app at that provider can use it instead. Its users then see that app's name on the consent screen, and
+the provider's limits and review apply to the product's own app. This page gives the rules, the steps to switch over,
+and what changes after it is saved.
+
+Only the client ID and client secret change, and only for this product's users. The product's code does not change.
+viaSocket keeps the client ID, and the client secret encrypted, per project and per app, and uses them for every
+sign-in and token refresh. The project is \`VIASOCKET_PROJECT_ID\`. If it is not in \`.env\` yet, follow
+setup.md first. One OAuth app that serves two apps, such as one Google client for
+Gmail and Google Sheets, is saved under each app, with both apps' redirect URLs added to it.
+
+Do this only when the developer asks for it ("use our own client ID and secret", "the consent screen must show our
+name"). Never propose it, and never ask anyone to create an OAuth app.
+
+## Rules
+
+- **You never see the client secret.** Never ask for it, open \`.env\` for it, print it, or put it in code, a URL or a
+  call of your own. It reaches viaSocket only through the page of step 4. If the developer pastes it to you anyway, do
+  not repeat it, and tell them to make a new one in the provider's console. The client ID is not a secret: viaSocket
+  shows it back, and you may repeat it.
+- **Saving switches sign-ins over at once,** for every user of the product. So step 4 comes only after the developer
+  confirms step 3, and a failed test in step 5 is undone at once with the page's **Remove** button.
+- **Ask the developer for three things only:** the plan's yes, adding the redirect URL (step 3) and using the page of
+  step 4. Only the test sign-in of step 5 may be left to the report.
+
+## Steps
+
+1. **Read what is there.** Make this read with the \`service_id\` from the app's page ("Find what to call" on
+   actions-and-events.md), as the developer (agent-access.md, "Calls made as the developer"). A user's embed token is
+   refused.
+
+   \`\`\`
+   GET https://flow-api.viasocket.com/projects/<VIASOCKET_PROJECT_ID>/oauth-apps/<service_id>
+   \`\`\`
+
+   - A 404 (\`Sorry, Flow not found!\`): no project has that \`VIASOCKET_PROJECT_ID\`.
+   - \`data.supported: false\`: viaSocket holds no client ID and secret for this app to replace. Either the app does
+     not sign in with OAuth's authorization code, or each user enters their own client ID and secret. A \`service_id\`
+     that matches no app answers the same. Say so and stop.
+   - \`data.redirect_urls\`: every redirect URL for step 3.
+   - \`data.app\`: \`null\` when nothing is saved, else \`{ id, service_id, client_id, secret_last4, updated_at }\`.
+
+   Without \`VIASOCKET_PROJECT_ID\` in \`.env\`, go to step 4's page. It shows the redirect URL.
+
+2. **Plan, then a yes** (working.md, "2. Plan, then a yes"), in three lines: what
+   the product's users will see (the consent screen with its OAuth app's name), the one thing the developer does in
+   the provider's console, and that people already connected keep working.
+3. **The redirect URL goes into their OAuth app.** Only the developer can do it. Ask once, with a link to the
+   provider's developer console if you know it for certain:
+
+   > Add this redirect URL to your OAuth app in <app>'s developer console: <each redirect URL>. Your OAuth app also
+   > needs the same permissions <app> asks your users for today. Tell me when it is saved.
+
+   No call lists those permissions. The developer sees them on the consent screen when a test account connects the
+   app today (test-connection.md). Before step 4, their OAuth app must also be open
+   to every user by the provider's rules. On Google, that means published, not "Testing", and verified for its
+   permissions.
+
+4. **Save the two values,** after the developer confirms step 3, on the page. It signs the developer in, shows the
+   redirect URL and takes the two values. Ask once:
+
+     > Open \`https://flow.viasocket.com/embed-oauth-app?app=<service_id>\`, paste your client ID and client secret, and
+     > click **Save** (**Replace keys** when keys are already saved).
+
+     Add \`&project=<VIASOCKET_PROJECT_ID>\` to the link: without the project, the page asks which product when the
+     workspace has more than one.
+
+5. **Check with a new sign-in.** A connection made before step 4 still runs on viaSocket's OAuth app. So connect as a
+   user who never connected this app (test-connection.md, as a test user of its own such as \`oauth-app-test-user\`).
+   The proof is a consent screen that names their OAuth app. A refused sign-in names its cause: a redirect URL not
+   added, a missing permission, or a wrong client secret. Until it is fixed, put sign-ins back on viaSocket's OAuth
+   app with the page's **Remove** button.
+6. **Report** (working.md, "5. The report"): the app, and whether the test sign-in
+   showed their OAuth app's name, or **UNTESTED** with the test sign-in left to the developer.
+
+## After it is saved
+
+- **Connections made before** keep using viaSocket's OAuth app until their user reconnects in place
+  (connect.md).
+- **A new client secret** (rotated): step 4 again. No user reconnects.
+- **Another client ID:** a connection is refreshed only by the client ID that made it, so every user who connected
+  through the old one must reconnect. Say so before step 4, and go on only on the developer's yes.
+- **Back to viaSocket's OAuth app:** the page's **Remove** button. Users who connected through theirs must reconnect,
+  so say so first.
+`,
+  },
   'agent-access': {
     guard: /^## 1\. The viaSocket MCP server, already signed in$/m,
     text: `# The developer's sign-in
@@ -807,13 +874,6 @@ const CONNECTOR_ONLY = {
       [/Before you conclude there is nothing, run the agent-access check\./, 'Before you conclude there is nothing, run the check on agent-access.md.'],
     ],
   },
-  'own-oauth-app': {
-    sections: [[/\n *Authorization: <VIASOCKET_AGENT_TOKEN>\n/, '\n']],
-    sentences: [
-      [/ and the developer's own token \(agent-access\.md\)\. A user's embed token is refused\./, `, ${AS_DEVELOPER}. A user's embed token is refused.`],
-      [/Without the two `\.env` values for that call, go to/, 'Without `VIASOCKET_PROJECT_ID` in `.env`, go to'],
-    ],
-  },
   setup: {
     sentences: [
       [
@@ -849,12 +909,6 @@ const CONNECTOR_ONLY = {
       ],
     ],
   },
-  'docs/ai/websocket': {
-    sentences: [
-      // The browser's websocket client is a small package few projects use. The developer adds it; the agent does not.
-      [/\(`npm install rtlayer-client`\)/, "(with the `rtlayer-client` npm package, which the developer adds to the frontend's dependencies themselves)"],
-    ],
-  },
   'docs/form-renderer': {
     // The directory's check reads the two names beside a web address as "downloads code and runs it".
     sentences: [[/\*\*Never run a `visibilityCondition`\*\* \(`new Function`, `eval`\):/, '**Never run a `visibilityCondition` as code:**']],
@@ -862,6 +916,70 @@ const CONNECTOR_ONLY = {
 }
 // Nothing about a token the developer copies may be left on any page of the plugin copy.
 const PASTED_TOKEN = /VIASOCKET_AGENT_TOKEN|VIASOCKET_MCP_TOKEN|flow\.viasocket\.com\/agent-access|paste it in the chat|npm install rtlayer-client/
+
+// The AI answer reaches the product in the response (whole or as a stream) or at the product's webhook. The websocket
+// way needs a browser package few projects use, so the plugin leaves that page out, with every mention of it.
+const WS = String.raw`(?:https:\/\/viasocket\.com\/docs\/)?(?:ai\/)?websocket\.md`
+const TOOLS = String.raw`(?:https:\/\/viasocket\.com\/docs\/)?(?:ai\/)?tools\.md`
+const WEBHOOK = String.raw`(?:https:\/\/viasocket\.com\/docs\/)?(?:ai\/)?webhook\.md`
+const AI = String.raw`(?:https:\/\/viasocket\.com\/docs\/)?(?:\.\.\/)?ai\.md`
+const re = (s, flags = '') => new RegExp(s, flags)
+const WITHOUT_WEBSOCKET = {
+  'docs/ai': {
+    sections: [
+      [/\nexport const aiSocketToken[^\n]*\n/, '\n'],
+      [/\n\| `aiSocketToken\(userId\)`[^\n]*\n/, '\n'],
+      [re(String.raw`\n- The answer on a screen as it happens, with progress, over a websocket: ${WS}\n`), '\n'],
+    ],
+    sentences: [
+      [/and can answer as it is written or over a websocket\./, 'and can answer as it is written.'],
+      [/on the websocket, a webhook and a stream it is a string\./, 'on a webhook and a stream it is a string.'],
+      [/ Required with \x60delivery: "rtlayer"\x60\. \|$/, ' |'],
+      [re(String.raw`the answer, or a \x60202\x60 and the answer on a websocket channel \(${WS}\) or at the product’s webhook \((${WEBHOOK})\);`), 'the answer, or a `202` and the answer at the product’s webhook ($1);'],
+      [re(String.raw`;\s+the websocket token is handed to the browser with \x60channel_prefix\x60 \(${WS}\)\. The browser never holds`), '. The browser never holds'],
+      [re(String.raw`\x60"rtlayer"\x60: \x60202\x60 at once, answer and progress on a websocket channel \(${WS}\)\. (\x60"webhook"\x60: \x60202\x60 at once, the answer POSTed to \x60webhook\.url\x60 \(${WEBHOOK}\)\.) One of the last two is required when the assistant may use its built-in browser \((${TOOLS})\); \x60rtlayer\x60 suits a screen, \x60webhook\x60 a backend job\.`), '$1 It is required when the assistant may use its built-in browser ($2).'],
+      [/the websocket answer \(\x60response\.data\.model\x60, \x60response\.usage\x60\), the webhook answer and\s+the stream’s/, 'the webhook answer and the stream’s'],
+    ],
+  },
+  'docs/ai/stream': {
+    sentences: [
+      [re(String.raw` Same \x60response\.data\x60 keys as the websocket answer \(${WS}\)\. The connection closes\.`), ' The connection closes.'],
+      [re(String.raw`send those with \x60rtlayer\x60 or \x60webhook\x60 \((${TOOLS})\)\.`), 'send those with `webhook` ($1).'],
+    ],
+  },
+  'docs/ai/tools': {
+    sentences: [
+      [/\*\*The browser answers only with \x60delivery: "rtlayer"\x60 or \x60"webhook"\x60\.\*\*/, '**The browser answers only with `delivery: "webhook"`.**'],
+      [re(String.raw`sends with \x60webhook\x60 \((${WEBHOOK})\), or with \x60rtlayer\x60 and reads the answer from history \(${AI}, “Threads and history”\)\. Reading`), 'sends with `webhook` ($1). Reading'],
+      [/Send with \x60delivery: "rtlayer"\x60 or \x60"webhook"\x60\./, 'Send with `delivery: "webhook"`.'],
+    ],
+  },
+  'docs/ai/webhook': {
+    sentences: [[re(String.raw`^- Unlike the websocket \(${WS}\), \*\*no progress messages\*\*:`, 'm'), '- **No progress messages**:']],
+  },
+  'docs/ai/models': {
+    sentences: [[/the stream’s \x60start\x60 event, the websocket answer and the webhook answer carry/, 'the stream’s `start` event and the webhook answer carry']],
+  },
+  // The API reference for the product's own automations is the viaSocket MCP server's own tool, not a page elsewhere.
+  'my-automations': {
+    sentences: [
+      [/Field docs and samples: \x60https:\/\/app\.docstar\.io\/p\/automations\/llms\.txt\?collectionId=[\w-]+\x60 and\s+\x60https:\/\/app\.docstar\.io\/p\/app-catalog-and-connections\/llms\.txt\?collectionId=[\w-]+\x60 \(each endpoint links its\s+\x60\.openapi\.yml\x60\)\. Fetch raw\./, "Field docs and samples: the viaSocket MCP server's `get_viasocket_api_docs` tool (each endpoint links its `.openapi.yml`)."],
+    ],
+  },
+  // The reference names the hosts behind a custom domain and the server's own settings; a developer needs neither.
+  'docs/mcp-api-reference': {
+    sections: [
+      [/ {2}- root domain: \x60A @ [\d.]+\x60; subdomain: \x60CNAME <subdomain> mcp\.docstar\.io\x60;\n {2}- always: \x60TXT _docstar-verify\[\.<subdomain>\] <verifyToken>\x60 \(proves ownership\)\./, '  - an `A` record (root domain) or a `CNAME` record (subdomain), and a `TXT` record that proves ownership; the call\'s `records` list gives each one.'],
+      [/\nConfiguration: \x60WHITELABEL_GCP_PROJECT\x60[^\n]*\n/, '\n'],
+    ],
+    sentences: [
+      [/ and on one of our hosts whose \x60\/mcp\x60 short URL is that server \(e\.g\. \x60mcp\.docstar\.io\x60\)\./, ' and on the viaSocket host whose `/mcp` short URL is that server.'],
+      [/ \(and on every host that points here, e\.g\. \x60https:\/\/mcp\.docstar\.io\/connector\/\{slug\}\x60\)\./, '.'],
+    ],
+  },
+}
+// Nothing about the websocket way, its package, or a host outside viaSocket's own may be left on any page.
+const WEBSOCKET_OR_ELSEWHERE = /websocket|rtlayer|docstar/i
 
 const applyEdits = (text, rules, label) => {
   if (!rules) return text
@@ -962,6 +1080,7 @@ const toPluginCopy = (text, file, files, dropped) => {
   // Sentences about another product or a page the plugin leaves out go before their links are looked at.
   // The plug pages go by hand first: a sentence that names them says other things too.
   if (!SHIP_PLUG_GUIDES) s = applyEdits(s, WITHOUT_PLUGS[key], file)
+  s = applyEdits(s, WITHOUT_WEBSOCKET[key], file)
   s = withoutMentions(s, OTHER_PRODUCTS, dropped)
   s = withoutMentions(s, OTHER_PAGES, dropped)
 
@@ -989,6 +1108,7 @@ const toPluginCopy = (text, file, files, dropped) => {
     ['a page the plugin leaves out', OTHER_PAGES],
     ['a guide on the web', STILL_ON_THE_WEB],
     ['a token the developer copies', PASTED_TOKEN],
+    ['the websocket way or a host outside viaSocket', WEBSOCKET_OR_ELSEWHERE],
   ]) {
     if (pattern.test(s)) throw new Error(`${file}: a line about ${what} is left in the plugin copy: ${s.match(pattern)[0]}`)
   }

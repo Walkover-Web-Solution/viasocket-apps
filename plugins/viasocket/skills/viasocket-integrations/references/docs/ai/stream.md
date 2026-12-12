@@ -53,7 +53,7 @@ data: {"event":"done","usage":{"total_tokens":2824,"input_tokens":2746,"output_t
 | `tool_call` | A tool was called: `name`, `args`, `call_id`. Show progress. |
 | a line with no `event` | A model that cannot stream (today `gemini-4-hydrogen`, behind the balanced and `:best` Gemini tags) sends the whole answer as one JSON line after `thread`: read it as `done`’s `response`. |
 | `tool_result` | What it returned: `name`, `content` (a string), the same `call_id`. |
-| `done` | **The end.** `response.data.content` is the whole answer, always a string (parse JSON yourself); `message_id`, `finish_reason`, `usage`. Same `response.data` keys as the websocket answer (websocket.md). The connection closes. |
+| `done` | **The end.** `response.data.content` is the whole answer, always a string (parse JSON yourself); `message_id`, `finish_reason`, `usage`. The connection closes. |
 | `error` | The run failed or the connection to the AI was lost: `error`. No `done` follows. The connection closes. |
 | anything else | The AI service’s own (`reasoning`, `fallback` when it changes model, `browser_handoff`). Ignore what the product does not handle. |
 
@@ -83,7 +83,7 @@ app.post('/chat/:threadId', async (req, res) => {
 - **No title on the stream**: read it from the thread list (../ai.md, “Threads and history”).
 - **If the connection drops before `done`**, the exchange is still saved: read the answer from history (../ai.md, “Threads and history”)
   under `start`’s `message_id` rather than sending again (a second send runs the model, and bills it, twice).
-- **The built-in browser is untested on a stream**: send those with `rtlayer` or `webhook` (tools.md).
+- **The built-in browser is untested on a stream**: send those with `webhook` (tools.md).
 - A proxy in front of the product’s own route must not buffer (`X-Accel-Buffering: no` on nginx), or the text arrives all at once.
 
 ## Finished when

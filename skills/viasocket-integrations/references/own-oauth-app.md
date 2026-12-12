@@ -1,113 +1,107 @@
-# Their own OAuth app for an app
+# The product's own OAuth app
 
 Back to the skill: https://viasocket.com/docs/skill.md
 
-Contents: Rules; Steps; After it is saved
+By default, the product's users connect apps such as Slack, Google Sheets and more through viaSocket's OAuth app, so
+the consent screen says viaSocket. A product with its own OAuth app at the provider can use it instead. Then:
 
-The product's users sign in to an app, such as Slack or Google Sheets, through viaSocket's OAuth app. A product with
-its own OAuth app at that provider can use it instead. Its users then see that app's name on the consent screen, and
-the provider's limits and review apply to the product's own app. This page gives the rules, the steps to switch over,
-and what changes after it is saved.
+- the consent screen shows the product's name.
+- the provider's limits and app review apply to the product's OAuth app.
+- only this product's users are affected. Only the client ID and secret change; the product's code (its Connect
+  button and its calls to viaSocket) stays the same.
 
-Only the client ID and client secret change, and only for this product's users. The product's code does not change.
-viaSocket keeps the client ID, and the client secret encrypted, per project and per app, and uses them for every
-sign-in and token refresh. The project is `VIASOCKET_PROJECT_ID`. If it is not in `.env` yet, follow
-setup.md first. One OAuth app that serves two apps, such as one Google client for
-Gmail and Google Sheets, is saved under each app, with both apps' redirect URLs added to it.
+It works only for OAuth 2.0 with an authorization code, where the user signs in on the provider's consent screen, and
+not for an app where each user types their own client ID and secret.
 
-Do this only when the developer asks for it ("use our own client ID and secret", "the consent screen must show our
-name"). Never propose it, and never ask anyone to create an OAuth app.
+How it works:
 
-## Rules
+- viaSocket saves the client ID and the secret (encrypted) in the product's embed project, once per app, for as many
+  apps as the product wants.
+- Every new connection to that app signs in through the product's OAuth app. Connections made before keep using
+  viaSocket's, because a token can only be refreshed by the OAuth app that created it.
 
-- **You never see the client secret.** Never ask for it, open `.env` for it, print it, or put it in code, a URL or a
-  call of your own. It reaches viaSocket only through the command or the page of step 4. If the developer pastes it
-  to you anyway, do not repeat it, and tell them to make a new one in the provider's console. The client ID is not a
-  secret: viaSocket shows it back, and you may repeat it.
-- **Saving switches sign-ins over at once,** for every user of the product. So step 4 comes only after the developer
-  confirms step 3, and a failed test in step 5 is undone at once with `--remove`.
-- **Ask the developer for three things only:** the plan's yes, adding the redirect URL (step 3) and, when you cannot
-  run the command, using the page of step 4. Only the test sign-in of step 5 may be left to the report.
+Set it up only when the developer asks ("use our own client ID and secret", "the consent screen must show our name").
+Never suggest it yourself, and never ask anyone to create an OAuth app. It needs `VIASOCKET_PROJECT_ID` and
+`VIASOCKET_AGENT_TOKEN` in `.env`; when they are missing, follow setup.md first.
 
-## Steps
+Never ask for the client secret, read it from `.env`, print it or put it in code. If the developer pastes it in the
+chat, never write it back in a reply, and ask them to make a new one in the provider's console. The client ID is not a
+secret: you may show it.
 
-1. **Read what is there.** With the app's slug ("Find what to call" on
-   actions-and-events.md):
+## Set it up
+
+1. **Check the app and get its redirect URL,** with the app's slug, such as `slack` (to find it: "Find what to call"
+   on actions-and-events.md). This only reads:
 
    ```bash
    npx -y viasocket-apps oauth-app <app_slug>
    ```
 
-   It prints the redirect URL (viaSocket's, the same for every user) and what is saved. It also prints the names,
-   never the values, of the `.env` variables that look like a client ID or secret, and, after `or by hand:`, the link
-   to step 4's page. It checks the sign-in too: on a 401 or 498 it says to run `npx -y viasocket-apps login` again.
+   It prints the redirect URL, what is saved now, and how to save the keys (step 4). When it says the app does not
+   sign in with OAuth, stop: there is nothing to replace.
 
-   You may have no command, or the package may answer `unknown option: oauth-app` (it is older than the command).
-   Then make the same read with the `service_id` from the app's page and the developer's own token
-   (agent-access.md). A user's embed token is refused.
+   When you cannot run commands, or the command answers `unknown option: oauth-app` (the package is older than the
+   command), use the dashboard page of step 4: it shows the redirect URL too.
 
-   ```
-   GET https://flow-api.viasocket.com/projects/<VIASOCKET_PROJECT_ID>/oauth-apps/<service_id>
-   Authorization: <VIASOCKET_AGENT_TOKEN>
-   ```
+2. **Show the plan and wait for a yes** (working.md). Tell the developer:
+   - new sign-ins will show their OAuth app's name on the consent screen;
+   - they add a redirect URL and the permissions to their OAuth app (step 3);
+   - users who are already connected keep working.
 
-   - A 404 (`Sorry, Flow not found!`), which the command prints as `Not available yet`: no project has that
-     `VIASOCKET_PROJECT_ID`.
-   - `data.supported: false`: viaSocket holds no client ID and secret for this app to replace. Either the app does
-     not sign in with OAuth's authorization code, or each user enters their own client ID and secret. A `service_id`
-     that matches no app answers the same. Say so and stop.
-   - `data.redirect_urls`: every redirect URL for step 3.
-   - `data.app`: `null` when nothing is saved, else `{ id, service_id, client_id, secret_last4, updated_at }`.
+3. **The developer sets up their OAuth app.** Without these two settings the provider refuses every sign-in. Send
+   the developer this message:
 
-   With neither a command nor the two `.env` values for that call, go to step 4's page. It shows the redirect URL.
+   > Open your OAuth app in <app>'s developer console and:
+   >
+   > 1. Add this redirect URL: <redirect URL>
+   > 2. Allow the same permissions your users see on <app>'s consent screen when they connect today.
+   >
+   > Tell me when both are saved.
 
-2. **Plan, then a yes** (working.md, "2. Plan, then a yes"), in three lines: what
-   the product's users will see (the consent screen with its OAuth app's name), the one thing the developer does in
-   the provider's console, and that people already connected keep working.
-3. **The redirect URL goes into their OAuth app.** Only the developer can do it. Ask once, with a link to the
-   provider's developer console if you know it for certain:
-
-   > Add this redirect URL to your OAuth app in <app>'s developer console: <each redirect URL>. Your OAuth app also
-   > needs the same permissions <app> asks your users for today. Tell me when it is saved.
-
-   No call lists those permissions. The developer sees them on the consent screen when a test account connects the
-   app today (test-connection.md). Before step 4, their OAuth app must also be open
-   to every user by the provider's rules. On Google, that means published, not "Testing", and verified for its
-   permissions.
-
-4. **Save the two values,** after the developer confirms step 3:
-   - **If you can run a command and step 1 listed both variable names:**
+4. **Save the client ID and secret,** after the developer says step 3 is done. From then on, every new sign-in goes
+   through their OAuth app.
+   - **If step 1 listed both variable names,** run this with those names. The command reads the values from `.env`
+     itself, so you never see them:
 
      ```bash
-     npx -y viasocket-apps oauth-app <app_slug> --id-env <NAME OF THE CLIENT ID VARIABLE> --secret-env <NAME OF THE CLIENT SECRET VARIABLE>
+     npx -y viasocket-apps oauth-app <app_slug> --id-env <CLIENT_ID_VARIABLE> --secret-env <CLIENT_SECRET_VARIABLE>
      ```
 
-     You pass the names. The command reads the values, which the developer put in `.env` themselves.
+   - **If not,** send the developer this message:
 
-   - **Otherwise, the page.** It signs the developer in, shows the redirect URL and takes the two values. Ask once:
+     > Open <link>, paste your client ID and client secret, and click **Save** (or **Replace keys** if keys are
+     > already saved).
 
-     > Open `https://flow.viasocket.com/embed-oauth-app?app=<service_id>`, paste your client ID and client secret, and
-     > click **Save** (**Replace keys** when keys are already saved).
+     The link is the one step 1 printed after `or by hand:`. Without it, use
+     `https://flow.viasocket.com/embed-oauth-app?app=<app_slug>`.
 
-     Prefer the link step 1 printed after `or by hand:`, because it also carries `project=<VIASOCKET_PROJECT_ID>`.
-     Without the project, the page asks which product when the workspace has more than one.
+5. **Test it with a new user.** Saving changed every new sign-in, so make sure one works. Connect the app for a user
+   who has never connected it, such as `--user oauth-app-test-user`
+   (test-connection.md). Existing connections still use viaSocket's OAuth app, so
+   they do not test anything.
+   - **It works** when the consent screen shows their OAuth app's name.
+   - **It fails** when the provider shows an error. The error says what is wrong, such as a missing redirect URL, a
+     missing permission, a wrong secret or any other setting of their OAuth app. Every new sign-in fails until it
+     is fixed, so first switch back to viaSocket's OAuth app:
 
-5. **Check with a new sign-in.** A connection made before step 4 still runs on viaSocket's OAuth app. So connect as a
-   user who never connected this app (test-connection.md, with a `--user` of its own
-   such as `oauth-app-test-user`). The proof is a consent screen that names their OAuth app. A refused sign-in names
-   its cause: a redirect URL not added, a missing permission, or a wrong client secret. Until it is fixed, put
-   sign-ins back on viaSocket's OAuth app: `npx -y viasocket-apps oauth-app <app_slug> --remove`.
-6. **Report** (working.md, "5. The report"): the app, and whether the test sign-in
-   showed their OAuth app's name, or **UNTESTED** with the test sign-in left to the developer.
+     ```bash
+     npx -y viasocket-apps oauth-app <app_slug> --remove
+     ```
 
-## After it is saved
+     Then fix it with the developer and repeat steps 4 and 5.
 
-- **Connections made before** keep using viaSocket's OAuth app until their user reconnects in place
-  (connect.md).
-- **A new client secret** (rotated): step 4 again. No user reconnects.
-- **Another client ID:** a connection is refreshed only by the client ID that made it, so every user who connected
-  through the old one must reconnect. Say so before step 4, and go on only on the developer's yes.
-- **Back to viaSocket's OAuth app:** `--remove`, or the page's **Remove** button. Users who connected through theirs
-  must reconnect, so say so first.
+## Finished when
 
+The test connection's consent screen showed their OAuth app's name. When you could not run the test, the report
+marks it **UNTESTED** and leaves it to the developer.
+
+## Changing it later
+
+- **Moving users who connected before:** they keep working on viaSocket's OAuth app until they reconnect in place
+  (connect.md). Then they use theirs.
+- **A new client secret for the same OAuth app:** save it again (step 4). Nobody reconnects.
+- **A different OAuth app (a new client ID):** everyone who connected through the old one must reconnect. Tell the
+  developer, and save only after their yes.
+- **Back to viaSocket's OAuth app:** `--remove`, or **Remove** on the dashboard page. Everyone who connected through
+  theirs must reconnect, so tell the developer first.
 END OF PAGE

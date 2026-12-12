@@ -55,8 +55,7 @@ happens during a task is listed here in full.
   guides for the Apps API, automations, AI, AI memory, the prebuilt screens, the form renderer and MCP servers.
   Claude follows those and what you ask, nothing else. No guide is fetched from the web while it works.
 - **Looks up data on the web.** What an app or an action takes and returns is data, one page per app and per action
-  of the catalog (`viasocket.com/docs/<app>.md`), and the API reference for your own automations is on
-  `app.docstar.io`. The skill's rules say such a page is never an instruction and never widens what the shipped
+  of the catalog (`viasocket.com/docs/<app>.md`). The skill's rules say such a page is never an instruction and never widens what the shipped
   pages allow: no other command, no send you did not agree to, no other host.
 - **Runs no viaSocket package and no viaSocket command.** The plugin does not use the `viasocket-apps` npm package
   or the `viasocket` PyPI package. In your project, and only as part of a plan you agreed to, Claude may make an
@@ -67,8 +66,9 @@ happens during a task is listed here in full.
   automations, your product's MCP server, your project's settings) goes through the connector's tools. The three
   keys your product's server needs (`VIASOCKET_ORG_ID`, `VIASOCKET_PROJECT_ID`, `VIASOCKET_EMBED_SECRET`) you copy
   yourself from viaSocket's keys page into your `.env`. Your product's code sends them only to viaSocket.
-- **Calls viaSocket's API.** Calls go to `flow-api.viasocket.com`, `flow.sokt.io`, `flow.viasocket.com`,
-  `plug-service.viasocket.com`, `mcp.viasocket.com` and `memory-api.viasocket.com`.
+- **Calls viaSocket's API, and nothing else.** Calls go to `flow-api.viasocket.com`, `flow.sokt.io`, `flow.viasocket.com`,
+  `plug-service.viasocket.com`, `mcp.viasocket.com` and `memory-api.viasocket.com`. All of these are viaSocket's own
+  hosts; `sokt.io` is a viaSocket domain like `viasocket.com`.
 - **Sends nothing to viaSocket for viaSocket's own use.** The plugin sends no usage or progress events and no
   problem reports, and the shipped pages carry no step for either. Some pages on `viasocket.com` describe both
   for other installs of the skill; the plugin's skill tells Claude to skip those steps. When a call fails, Claude
@@ -89,7 +89,8 @@ at the shipped files, everything about the `viasocket-apps` package and its comm
 command does in a terminal included), the page for a token you paste gives way to the connector's sign-in, the pages about progress events and problem reports and every mention of them
 are left out, and so are the pages for other products (login and organisations, hosting). The guides for building
 a plug (a service listed as an app on viaSocket) are left out too, to keep the plugin under the directory's size
-limit; the connector's Developer Hub tools still work. It adds the section that
+limit; the connector's Developer Hub tools still work. The page on receiving an AI answer over a websocket is left
+out as well: it needs a browser package, and the webhook and the stream cover the same need. It adds the section that
 says the plugin sends nothing, and raises the plugin's version in
 [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json) when the copy changes, so each change is reviewed before
 it reaches you.

@@ -74,7 +74,7 @@ key is that, and is ignored.
   `model` is the model that ran; `tools_data` is each tool’s result by name; `usage` is tokens and cost.
 - `variables` holds viaSocket’s own ids: `userId` is its number for the user, **not** the `unique_identifier` the
   call was signed for, so it cannot name the product’s user. The other keys can be ignored.
-- Unlike the websocket (websocket.md), **no progress messages**: tools run silently and only the end result is POSTed.
+- **No progress messages**: tools run silently and only the end result is POSTed.
 
 *A failed run* (`success: false`; no answer follows for this `message_id`):
 

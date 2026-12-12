@@ -9,8 +9,8 @@ extracts, drafts or decides. The product sends one call with the user’s messag
 viaSocket runs the model, keeps each conversation’s history per user, calls the product’s endpoints as tools,
 reads attached files, and answers in text or JSON. No model account or key is needed: viaSocket bills the AI.
 
-- **A chat assistant** keeps a thread per conversation (its history, under an id the product chooses), uses tools,
-  and can answer as it is written or over a websocket.
+- **A chat assistant** keeps a thread per conversation (its history, under an id the product chooses), uses tools, and
+  can answer as it is written.
 - **AI behind a feature** is a backend call with a `json_schema` answer and no screen; a slow one gets its answer
   POSTed to the product’s endpoint.
 - **A thread remembers only its own messages.** To remember the user across threads, or answer from the product’s own documents, add AI memory: memory-guide.md.
@@ -27,16 +27,14 @@ export const askAi = (userId, body) => apiCall(userId, 'POST', '/embed/ai/messag
 export const askAiBatch = (userId, messages, webhook) => apiCall(userId, 'POST', '/embed/ai/batch', { messages, webhook }) // ai/batch.md
 export const listThreads = async (userId) => (await apiCall(userId, 'GET', '/embed/ai/threads')).threads
 export const threadHistory = (userId, threadId, page = 1) => apiCall(userId, 'GET', `/embed/ai/threads/${encodeURIComponent(threadId)}/history?page=${page}`)
-export const aiSocketToken = (userId) => apiCall(userId, 'GET', '/embed/ai/rtlayer-token') // for the browser, ai/websocket.md
 ```
 
 | function | request | returns |
 | --- | --- | --- |
-| `askAi(userId, body)` | `POST https://flow-api.viasocket.com/embed/ai/message` | the answer, or a `202` and the answer on a websocket channel (ai/websocket.md) or at the product’s webhook (ai/webhook.md); a stream is read with `streamAi` (ai/stream.md) |
+| `askAi(userId, body)` | `POST https://flow-api.viasocket.com/embed/ai/message` | the answer, or a `202` and the answer at the product’s webhook (ai/webhook.md); a stream is read with `streamAi` (ai/stream.md) |
 | `askAiBatch(userId, messages, webhook)` | `POST https://flow-api.viasocket.com/embed/ai/batch` | a `202` with the batch’s id and one `message_id` per message; the answers at the product’s webhook within 24 hours (ai/batch.md) |
 | `listThreads(userId)` | `GET https://flow-api.viasocket.com/embed/ai/threads` | this user’s threads, most recently active first |
 | `threadHistory(userId, threadId, page)` | `GET https://flow-api.viasocket.com/embed/ai/threads/<thread_id>/history?page=1` | 40 exchanges a page |
-| `aiSocketToken(userId)` | `GET https://flow-api.viasocket.com/embed/ai/rtlayer-token` | a subscribe token, valid 48h |
 
 Elsewhere: AI as a step of a flow (../ai-steps.md); the product’s own agent with its users’ apps as tools (../agent-tools.md); the product as an MCP server (mcp-api-reference.md); a user’s flows as tools for the product’s agent, and the “Ask AI” button (embed.md).
 
@@ -45,7 +43,6 @@ This page is the core call. Read the part the job needs, whole:
 - Which model tag for which job, and what each runs today: ai/models.md
 - Files the user attaches (images, video, audio, documents): ai/files.md
 - The product’s endpoints or MCP servers as tools, and the built-in web and browser: ai/tools.md
-- The answer on a screen as it happens, with progress, over a websocket: ai/websocket.md
 - The answer POSTed to the product’s endpoint, for a backend job or a slow answer: ai/webhook.md
 - The answer shown as it is written (server-sent events): ai/stream.md
 - Work nobody waits for (last night’s tickets): many messages in one call at a lower price, answered within 24 hours: ai/batch.md
@@ -55,8 +52,8 @@ This page is the core call. Read the part the job needs, whole:
 - `apiCall` signs the user’s embed token for every call.
 - The token’s `unique_identifier` (the product’s id for that user) scopes threads and history; users never see
   each other’s. A feature with no user present signs for the owner of the data (account/workspace id), one stable id.
-- **Every call runs on the backend.** Threads and history reach the UI through the product’s own endpoints;
-  the websocket token is handed to the browser with `channel_prefix` (ai/websocket.md). The browser never holds the embed token.
+- **Every call runs on the backend.** Threads and history reach the UI through the product’s own endpoints. The
+  browser never holds the embed token.
 
 ## Ask
 
@@ -84,22 +81,22 @@ The response (`askAi` returns its `data`):
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `message` | string | yes | What the user said, up to 50,000 characters. Only the new message: viaSocket keeps the history. |
-| `thread_id` | string | no | `[A-Za-z0-9_-]`, ≤ 100 chars, **the product’s own string** (`support-<uuid>`); first message creates the thread. Omitted: a new thread, id in the reply. Earlier messages are read by the model, so an independent judgement gets its own thread (`triage-<ticket id>`). Required with `delivery: "rtlayer"`. |
+| `thread_id` | string | no | `[A-Za-z0-9_-]`, ≤ 100 chars, **the product’s own string** (`support-<uuid>`); first message creates the thread. Omitted: a new thread, id in the reply. Earlier messages are read by the model, so an independent judgement gets its own thread (`triage-<ticket id>`). |
 | `prompt` | string | no | System prompt, up to 50,000 characters, **for this call only** (not stored: send it every time). `{{orgId}}` (the viaSocket workspace), `{{projectId}}` and `{{userId}}` (viaSocket’s own id for this user, not the product’s `unique_identifier`) are filled in. Name the tools and when to use each. |
-| `response_type` | string | no | `text` (default), `json_object`, or `json_schema`. With a JSON type the sync `data.content` is the parsed object; on the websocket, a webhook and a stream it is a string. |
+| `response_type` | string | no | `text` (default), `json_object`, or `json_schema`. With a JSON type the sync `data.content` is the parsed object; on a webhook and a stream it is a string. |
 | `json_schema` | object | with `json_schema` | `{ "name": "...", "schema": { ... }, "strict": true }`. Only with `response_type: "json_schema"`. On an Anthropic model an array’s `minItems` above 1 is refused by the provider (400); leave it out or use another service. |
 | `model`, `service` | string | no | `model` is a **tag** for the job (`gtwy:classification:fast`; ai/models.md) or a model name. A model name needs its `service`; a tag may come alone. **On every call** — a thread does not remember the model. Omit both for the model configured on viaSocket’s agent. |
 | `apikey` | string | no | The product’s own key for the provider that runs (`service`’s; OpenAI’s when `model` and `service` are left out). The run is made on it instead of on viaSocket’s. **On every call**, like the model. A key the provider refuses fails the message with the provider’s reason; nothing runs on viaSocket’s key. |
 | `extra_tools` | array | no | The product’s HTTP endpoints the assistant may call, up to 20: ai/tools.md. For this call only, like `prompt`: a thread does not keep them. |
 | `mcp_servers` | array | no | MCP servers whose tools the assistant may call, up to 10: `{ "name", "url", "headers"? }` each. The product’s own MCP server (mcp-api-reference.md) or any other; `headers` carries the signed-in user’s token for a server with a login. Server side only, and for this call only, like `prompt`. |
 | `attachments` | array | no | Files the user attached to this message, up to 10: `{ "url", "type"? }` each: ai/files.md. |
-| `delivery` | string | no | `"sync"` (default): answer in the response, whole. `"stream"`: answer in the response as it is written, as server-sent events (ai/stream.md). `"rtlayer"`: `202` at once, answer and progress on a websocket channel (ai/websocket.md). `"webhook"`: `202` at once, the answer POSTed to `webhook.url` (ai/webhook.md). One of the last two is required when the assistant may use its built-in browser (ai/tools.md); `rtlayer` suits a screen, `webhook` a backend job. |
+| `delivery` | string | no | `"sync"` (default): answer in the response, whole. `"stream"`: answer in the response as it is written, as server-sent events (ai/stream.md). `"webhook"`: `202` at once, the answer POSTed to `webhook.url` (ai/webhook.md). It is required when the assistant may use its built-in browser (ai/tools.md). |
 | `webhook` | object | with `delivery: "webhook"` | `{ "url": "https://…", "headers"?: { … } }`: ai/webhook.md. Forbidden with any other `delivery`. |
 
-Reply: `data.content` the answer; `data.thread_id`; `data.message_id` (shared by the user message and its reply in history);
-`finish_reason` = `completed` | `truncated` (out of output tokens — ask for shorter) | `tool_call`.
-The sync reply names neither the model nor the usage; the websocket answer (`response.data.model`, `response.usage`), the webhook answer and
-the stream’s `start` and `done` events do, so a product that meters cost per message sends with one of those.
+Reply: `data.content` the answer; `data.thread_id`; `data.message_id` (shared by the user message and its reply in
+history); `finish_reason` = `completed` | `truncated` (out of output tokens — ask for shorter) | `tool_call`. The sync
+reply names neither the model nor the usage; the webhook answer and the stream’s `start` and `done` events do, so a
+product that meters cost per message sends with one of those.
 
 ## Threads and history
 
