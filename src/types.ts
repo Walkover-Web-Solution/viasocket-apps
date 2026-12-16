@@ -593,8 +593,8 @@ export interface MemoryToken {
 
 /** One connected app of a user, as `GET /embed/authentications` answers it (`user.listConnections()`). */
 export interface Connection {
-  /** The `auth_id`: what `enable`, `subscribe`, `listOptions` and `connect({ authId })` take. There is no `id` key. */
-  identifier: string
+  /** The `auth_id`: what `enable`, `subscribe`, `listOptions` and `connect({ authId })` take. There is no `identifier` key. */
+  id: string
   service_id: string
   service_name: string
   connection_label: string

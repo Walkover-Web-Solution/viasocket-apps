@@ -287,6 +287,27 @@ test('revokeConnection DELETEs and resolves on the empty-array response', async 
   assert.equal(calls[0].method, 'DELETE')
 })
 
+test('listConnections returns the entries as the API sends them: the auth_id is in `id`', async () => {
+  // The shape the live API answers with: it has `id` and no `identifier` key.
+  const entry = {
+    auth_row_id: 'rowabc123',
+    service_name: 'Slack',
+    service_id: 'rowqm5xi2',
+    type: 'Auth2',
+    user_id: 'user_1',
+    connection_label: 'Slack #1',
+    isExpired: false,
+    id: 'auth2c38gFVg_rowqm5xi2',
+  }
+  const { user, calls } = client([ok([entry])])
+  const connections = await user.listConnections()
+  assert.equal(calls[0].url, 'https://flow-api.viasocket.com/embed/authentications')
+  assert.equal(calls[0].method, 'GET')
+  assert.deepEqual(connections, [entry])
+  assert.equal(connections[0].id, 'auth2c38gFVg_rowqm5xi2')
+  assert.equal('identifier' in connections[0], false)
+})
+
 test('a 2xx with success:false is still an error, carrying the API message', async () => {
   const { user } = client([{ status: 200, body: { success: false, message: 'existingFields missing spreadsheet_Id' } }])
   await assert.rejects(() => user.listOptions('v', { fieldKey: 'grid_Id', authId: 'a' }), (error) => {
