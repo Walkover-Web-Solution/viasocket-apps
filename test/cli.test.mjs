@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -297,6 +297,39 @@ test('check runs the checker beside the command over the given folder, and exits
   const leaking = await check(dir)
   assert.equal(leaking.code, 1, leaking.out)
   assert.match(leaking.out, /VIASOCKET_EMBED_SECRET is a string literal in source/)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('check warns when the project has an older viasocket-apps than the one running the check', async () => {
+  const own = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+  const dir = mkdtempSync(join(tmpdir(), 'viasocket-check-'))
+  writeFileSync(join(dir, 'clean.js'), 'export const greet = (name) => `hello ${name}`\n')
+  const check = () =>
+    new Promise((resolve) => {
+      const child = spawn(process.execPath, [bin, 'check', dir], { stdio: ['ignore', 'pipe', 'pipe'] })
+      let out = ''
+      child.stdout.on('data', (chunk) => (out += chunk))
+      child.stderr.on('data', (chunk) => (out += chunk))
+      child.on('exit', (code) => resolve({ code, out }))
+    })
+  // Nothing installed and no package.json: nothing to say.
+  assert.match((await check()).out, /0 FAIL, 0 WARN/)
+  // Only a range in package.json: the range is what is reported.
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { 'viasocket-apps': '^0.11.0' } }))
+  const asked = await check()
+  assert.equal(asked.code, 0, asked.out)
+  assert.match(asked.out, /WARN .*viasocket-apps \^0\.11\.0 is what package\.json asks for/)
+  assert.ok(asked.out.includes(`the docs describe ${own}`), asked.out)
+  assert.match(asked.out, /npm install viasocket-apps@latest/)
+  assert.match(asked.out, /0 FAIL, 1 WARN/)
+  // An installed copy wins over the range, old or current.
+  mkdirSync(join(dir, 'node_modules', 'viasocket-apps'), { recursive: true })
+  const install = (version) => writeFileSync(join(dir, 'node_modules', 'viasocket-apps', 'package.json'), JSON.stringify({ version }))
+  install('0.11.0')
+  assert.match((await check()).out, /WARN .*viasocket-apps 0\.11\.0 is installed/)
+  // The same minor version, whatever the patch, is current.
+  install(own.replace(/\d+$/, '0'))
+  assert.match((await check()).out, /0 FAIL, 0 WARN/)
   rmSync(dir, { recursive: true, force: true })
 })
 

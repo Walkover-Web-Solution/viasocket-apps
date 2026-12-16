@@ -23,7 +23,8 @@
  * no line of code — only file:line and the slug, key, id or URL.
  */
 import { readdir, readFile, stat } from 'node:fs/promises'
-import { basename, extname, join, relative } from 'node:path'
+import { basename, dirname, extname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 /** The public catalog: `/<slug or id>` is the app, `/<slug or id>/actions` the app with its actions and triggers. */
 const CATALOG = process.env.VIASOCKET_CATALOG_URL || 'https://plug-service.viasocket.com/api/v1/plugins'
@@ -327,6 +328,37 @@ for (const { where, url: found } of urls) {
     where,
     `${url} is a viasocket URL built by hand — the connect popup is opened only by connect() from viasocket-apps/browser or openViasocketConnection from ${CONNECT_SCRIPT}; the prebuilt UI by viaSocket.mount; the API is ${API}; AI memory is https://memory-api.viasocket.com; the product's MCP server is https://mcp.viasocket.com/api and /connector/<slug>`
   )
+}
+
+// ---- the viasocket-apps the project has installed, against the one running this check -------------
+// `npx -y viasocket-apps check` runs the newest package, and the docs describe that one. A project still on an
+// older minor version follows pages its install does not match, and nothing else tells it so.
+const numbers = (version) => /(\d+)\.(\d+)\.(\d+)/.exec(String(version ?? ''))?.slice(1).map(Number)
+const readJson = async (file) => JSON.parse(await readFile(file, 'utf8'))
+const ownVersion = await readJson(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'))
+  .then((pkg) => pkg.version)
+  .catch(() => null)
+const own = numbers(ownVersion)
+for (const root of own ? roots : []) {
+  const info = await stat(root).catch(() => null)
+  if (!info?.isDirectory()) continue
+  // What is installed says more than what package.json asks for; the range is read only when nothing is installed.
+  const installed = await readJson(join(root, 'node_modules', 'viasocket-apps', 'package.json'))
+    .then((pkg) => pkg.version)
+    .catch(() => null)
+  const asked = installed
+    ? null
+    : await readJson(join(root, 'package.json'))
+        .then((pkg) => pkg.dependencies?.['viasocket-apps'] ?? pkg.devDependencies?.['viasocket-apps'])
+        .catch(() => null)
+  const found = numbers(installed ?? asked)
+  if (!found) continue
+  if (found[0] < own[0] || (found[0] === own[0] && found[1] < own[1]))
+    say(
+      'WARN',
+      relative(process.cwd(), join(root, 'package.json')) || 'package.json',
+      `viasocket-apps ${installed ?? asked} is ${installed ? 'installed' : 'what package.json asks for'}, and the docs describe ${ownVersion}: run \`npm install viasocket-apps@latest\` before following a docs page`
+    )
 }
 
 // ---- where the connect script is loaded from --------------------------------------------------
