@@ -7,6 +7,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { PassThrough } from 'node:stream'
+import { askProject, parseProjectChoice, projectChoices } from '../bin/pick-project.mjs'
 
 // `npx viasocket-apps login` and `setup` without a browser. One fake server plays connect.viasocket.com
 // (resource metadata, server metadata, registration, token), the org endpoint and the dashboard API
@@ -245,6 +247,54 @@ test('setup with several embeds lists them and exits 3; --project picks one; the
   assert.equal(fake.seen.created.title, 'Second Product')
   assert.match(readFileSync(envFile, 'utf8'), /^VIASOCKET_PROJECT_ID=projNEW00001$/m)
   assert.match(fresh.output.text, /\(created\)/)
+})
+
+test('the setup question: a number or an id picks a project, the number after the last is a new one, anything else asks again', async () => {
+  const projects = [
+    { id: 'projAAA00001', title: 'First' },
+    { id: 'projBBB00002', title: 'Second' }
+  ]
+  assert.deepEqual(parseProjectChoice('1', projects), { project: projects[0] })
+  assert.deepEqual(parseProjectChoice(' 2 \n', projects), { project: projects[1] })
+  assert.deepEqual(parseProjectChoice('projBBB00002', projects), { project: projects[1] })
+  assert.deepEqual(parseProjectChoice('3', projects), { create: true })
+  assert.deepEqual(parseProjectChoice('new', projects), { create: true })
+  assert.deepEqual(parseProjectChoice('N', projects), { create: true })
+  for (const bad of ['', '   ', '0', '4', '-1', '1.5', '1 2', 'First', 'projXXX', undefined]) {
+    assert.equal(parseProjectChoice(bad, projects), null, `"${bad}" was taken as a choice`)
+  }
+  assert.deepEqual(projectChoices(projects, 'my-app'), [
+    '  1. projAAA00001  First',
+    '  2. projBBB00002  Second',
+    '  3. a new project "my-app"'
+  ])
+
+  /** Asks over two plain streams, typing the next answer each time the question is printed. */
+  const ask = async (answers) => {
+    const input = new PassThrough()
+    const output = new PassThrough()
+    let printed = ''
+    let asked = 0
+    output.on('data', (chunk) => {
+      printed += chunk
+      const questions = printed.split('Which one?').length - 1
+      while (asked < questions) {
+        const answer = answers[asked++]
+        if (answer === undefined) input.end()
+        else input.write(`${answer}\n`)
+      }
+    })
+    const choice = await askProject({ projects, newTitle: 'my-app', heading: 'Pick one:', input, output })
+    return { choice, printed, asked }
+  }
+
+  const second = await ask(['', 'nine', '7', '2'])
+  assert.deepEqual(second.choice, { project: projects[1] })
+  assert.equal(second.asked, 4, 'an empty or wrong answer did not ask again')
+  assert.match(second.printed, /Pick one:\n {2}1\. projAAA00001 {2}First\n/)
+  assert.match(second.printed, /"nine" is not one of them/)
+  assert.deepEqual((await ask(['3'])).choice, { create: true })
+  assert.equal((await ask(['x'])).choice, null, 'the input ending did not leave the question')
 })
 
 test('setup reuses an existing project secret, and falls back to the workspace secret on a backend without the route', async (t) => {

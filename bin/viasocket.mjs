@@ -21,7 +21,8 @@
  *
  * `setup` is `login` (skipped when .env already holds a working token) plus what a product needs:
  * the workspace's one embed project — reused when there is one, created when there is none, asked
- * for with --project when there are several — and the workspace's embed signing secret, written as
+ * for when there are several: at a terminal you pick one from a numbered list, anywhere else (a coding
+ * agent, CI, a pipe) it lists them and wants --project — and the workspace's embed signing secret, written as
  * VIASOCKET_PROJECT_ID and VIASOCKET_EMBED_SECRET. It never touches billing, limits or settings of
  * an existing project.
  *
@@ -44,13 +45,15 @@
  * id and URL the code hard-codes, checked against the live catalog, and the embed secret never a literal in source.
  *
  * No dependencies, Node 18+. Exit code 0 when .env is written, 1 when sign-in or a call failed,
- * 2 on bad usage, 3 when `setup` needs --project because the workspace has several embeds; `check` exits 1 on any FAIL.
+ * 2 on bad usage, 3 when `setup` needs --project because the workspace has several embeds and there is no terminal to ask at,
+ * 130 when that question is left with Ctrl+C; `check` exits 1 on any FAIL.
  */
 import { createServer } from 'node:http'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
+import { askProject } from './pick-project.mjs'
 
 const TOKEN_ENV = 'VIASOCKET_AGENT_TOKEN'
 const ORG_ENV = 'VIASOCKET_ORG_ID'
@@ -100,7 +103,8 @@ function usage(code) {
       '  --call <tool>     mcp: after the sync, call this tool on the URL with --args <json> and, on a login server, --token <t>',
       '  --dry-run         mcp: check the definition only; nothing is signed in, created or changed',
       '  --env <file>      the env file (default .env in the current folder)',
-      '  --project <id>    setup: which embed project, when the workspace has several',
+      '  --project <id>    setup: which embed project, when the workspace has several (at a terminal, setup asks;',
+      '                    anywhere else it lists them and exits 3)',
       '  --new             setup: a new embed project for this product, even when the workspace has others',
       '  --name <title>    setup: the name for the embed project it creates when there is none (default: this folder)',
       '  --no-open         print the URL instead of opening a browser (a remote shell, a sandbox)',
@@ -522,8 +526,8 @@ async function chooseProject({ token, orgId, options, envFile }) {
   const saved = getEnv(envFile, PROJECT_ENV)
   if (!options.newProject && saved && byId(saved)) return { project: byId(saved), how: `already in ${options.env}` }
   if (!options.newProject && projects.length === 1) return { project: projects[0], how: "the workspace's only embed" }
-  if (options.newProject || projects.length === 0) {
-    const title = (options.name || basename(process.cwd()) || 'Integrations').slice(0, 50)
+  const title = (options.name || basename(process.cwd()) || 'Integrations').slice(0, 50)
+  const create = async () => {
     const created = await api(token, 'POST', `/orgs/${orgId}/projects`, {
       title,
       org_id: orgId,
@@ -533,6 +537,22 @@ async function chooseProject({ token, orgId, options, envFile }) {
     const id = created?.id || created?.payload?.id
     if (!id) throw new Error('the project was created but its id was not in the reply')
     return { project: { id, title }, how: 'created' }
+  }
+  if (options.newProject || projects.length === 0) return create()
+  // A person at a terminal picks from the list; an agent, CI or a pipe gets the list and exit code 3.
+  if (process.stdin.isTTY && process.stdout.isTTY) {
+    const choice = await askProject({
+      projects,
+      newTitle: title,
+      heading: `Workspace ${orgId} has ${projects.length} embed projects. Type the number of the one this product uses:`
+    })
+    if (!choice) {
+      console.error('Nothing chosen. Run again, or pass --project <id> or --new.')
+      process.exitCode = 130
+      return null
+    }
+    if (choice.create) return create()
+    return { project: choice.project, how: 'picked from the list' }
   }
   console.error(
     `Workspace ${orgId} has ${projects.length} embed projects. Run again with --project <id>, one of these, or --new for a new one:`
