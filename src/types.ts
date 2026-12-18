@@ -481,8 +481,37 @@ export interface AiSendParams {
   tools?: AiTool[]
   /** Up to 10 MCP servers whose tools the assistant may call, the product's own MCP server among them. */
   mcpServers?: AiMcpServer[]
-  /** `sync` (default): the answer in the response. `rtlayer`: a 202 and the answer on the thread's websocket channel. */
-  delivery?: 'sync' | 'rtlayer'
+  /**
+   * Your product's own key for the provider that runs (`service`'s; OpenAI's when `model` and `service` are left
+   * out): the run is made on it instead of on viaSocket's. On every call, like the model. A key the provider refuses
+   * fails the message with the provider's reason. https://viasocket.com/docs/ai.md, "Ask".
+   */
+  apikey?: string
+  /**
+   * `sync` (default): the answer in the response. `rtlayer`: a 202 and the answer on the thread's websocket channel.
+   * `webhook`: a 202 and the answer POSTed to `webhook.url`. `stream`: the answer as it is written, as events.
+   */
+  delivery?: 'sync' | 'rtlayer' | 'webhook' | 'stream'
+  /** With `delivery: 'webhook'`: where the answer is POSTed. `url` is https; `headers` are sent on that POST as given, up to 20. */
+  webhook?: AiWebhook
+}
+
+export interface AiWebhook {
+  /** `https` only, up to 2000 characters, reachable from the internet. Put your own reference in its path or query. */
+  url: string
+  /** Up to 20, sent on the POST exactly as given: put a secret of your own here and check it on every POST. */
+  headers?: Record<string, string>
+}
+
+/** Tokens and cost of one message, as the AI service reports them. */
+export interface AiUsage {
+  total_tokens?: number
+  input_tokens?: number
+  output_tokens?: number
+  cached_tokens?: number
+  reasoning_tokens?: number
+  cost?: number
+  [key: string]: number | undefined
 }
 
 /** The answer, from a synchronous send. */
@@ -493,6 +522,10 @@ export interface AiReply {
   content: string | Record<string, unknown>
   /** `completed`, `truncated` (out of output tokens), or `tool_call` (stopped to call a tool). */
   finishReason: 'completed' | 'truncated' | 'tool_call' | string
+  /** The model that ran (a tag resolves to one). Absent on a viaSocket older than 2026-12-18. */
+  model?: string
+  /** Tokens and cost of this message. Absent on a viaSocket older than 2026-12-18. */
+  usage?: AiUsage
 }
 
 /** The acknowledgement of a send with `delivery: 'rtlayer'`; the answer follows on `channel`. */
@@ -503,8 +536,40 @@ export interface AiAccepted {
   channel: string
 }
 
+/** The acknowledgement of a send with `delivery: 'webhook'`; the answer is POSTed to the webhook under this `messageId`. */
+export interface AiQueued {
+  threadId: string
+  messageId: string
+}
+
+/**
+ * One event of a streamed answer (`delivery: 'stream'`), as the AI service sends it: `thread` first, then `start`
+ * (`model`, `service`, `requested_model`, `message_id`), `delta` (`content` to append), `tool_call`, `tool_result`,
+ * and `done` last (`response.data.content` the whole answer, `usage`, `finish_reason`), or `error`. Keys not named
+ * here can be ignored. https://viasocket.com/docs/ai/stream.md
+ */
+export interface AiStreamEvent {
+  event?: 'thread' | 'start' | 'delta' | 'tool_call' | 'tool_result' | 'done' | 'error' | string
+  thread_id?: string
+  message_id?: string
+  content?: string
+  model?: string
+  service?: string
+  requested_model?: string
+  name?: string
+  args?: Record<string, unknown>
+  call_id?: string
+  finish_reason?: string
+  usage?: AiUsage
+  response?: { data?: { content?: string; model?: string; message_id?: string; finish_reason?: string; tools_data?: Record<string, unknown> } }
+  error?: string
+  [key: string]: unknown
+}
+
 export interface AiSend {
   (params: AiSendParams & { delivery: 'rtlayer' }): Promise<AiAccepted>
+  (params: AiSendParams & { delivery: 'webhook' }): Promise<AiQueued>
+  (params: AiSendParams & { delivery: 'stream' }): Promise<AsyncIterable<AiStreamEvent>>
   (params: AiSendParams & { delivery?: 'sync' }): Promise<AiReply>
 }
 

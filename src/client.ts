@@ -17,6 +17,9 @@ import { signEmbedToken } from './token.js'
 import { jwtOf, loginRequest, toLoginUser } from './login.js'
 import type {
   AiAccepted,
+  AiQueued,
+  AiStreamEvent,
+  AiUsage,
   AiAttachment,
   AiHistoryPage,
   AiReply,
@@ -71,6 +74,40 @@ const AI_MAX_TOOLS = 20
 const AI_MAX_MCP_SERVERS = 10
 /** The API refuses more attached files than this in one send, and any address that is not https. */
 const AI_MAX_ATTACHMENTS = 10
+const AI_MAX_WEBHOOK_HEADERS = 20
+const AI_DELIVERIES = ['sync', 'rtlayer', 'webhook', 'stream']
+
+/** The `data:` lines of a server-sent-events body, each parsed as JSON. An event cut in half by a chunk waits for its other half. */
+async function* readSseEvents(stream: ReadableStream<Uint8Array>): AsyncIterable<AiStreamEvent> {
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for await (const chunk of stream as unknown as AsyncIterable<Uint8Array>) {
+    buffer += decoder.decode(chunk, { stream: true })
+    const frames = buffer.split('\n\n')
+    buffer = frames.pop() ?? ''
+    for (const frame of frames) {
+      const event = parseSseFrame(frame)
+      if (event) yield event
+    }
+  }
+  const last = parseSseFrame(buffer + decoder.decode())
+  if (last) yield last
+}
+
+/** One frame's `data:` lines joined, as JSON; `null` for a comment, a blank frame or a line that is not JSON. */
+function parseSseFrame(frame: string): AiStreamEvent | null {
+  const data = frame
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .join('\n')
+  if (!data) return null
+  try {
+    return JSON.parse(data) as AiStreamEvent
+  } catch {
+    return null
+  }
+}
 const AI_ATTACHMENT_TYPES = ['image', 'video', 'audio', 'pdf', 'file']
 const DEFAULT_RUN_BASE_URL = 'https://flow.sokt.io'
 const DEFAULT_MCP_API_BASE_URL = 'https://mcp.viasocket.com/api'
@@ -498,6 +535,40 @@ export class UserScope {
     return this.tokenPromise
   }
 
+  /**
+   * `POST /embed/ai/message` with `delivery: 'stream'`: the reply is server-sent events, one `data: <json>` line per
+   * event with a blank line after it, so it never goes through `request` (which reads a body whole and expects JSON).
+   * A refused request answers JSON with its HTTP status, and is thrown as any other refusal.
+   */
+  private async streamAi(body: Record<string, unknown>): Promise<AsyncIterable<AiStreamEvent>> {
+    const url = `${this.client.apiBaseUrl}/embed/ai/message`
+    let response: Response
+    try {
+      response = await this.client.transport(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', authorization: await this.token() },
+        body: JSON.stringify(body)
+      })
+    } catch (error) {
+      throw new ViaSocketError(`Request to ${url} failed: ${(error as Error)?.message || 'network error'}`, { status: null })
+    }
+    if (!response.ok || !response.body) {
+      const text = await response.text()
+      let payload: unknown = text
+      try {
+        payload = text ? JSON.parse(text) : null
+      } catch {
+        // not JSON: the text is the body
+      }
+      const raw = payload && typeof payload === 'object' ? (payload as { message?: string; error?: { message?: string } }) : null
+      throw new ViaSocketError(raw?.message || raw?.error?.message || `viaSocket responded ${response.status} for POST ${url}`, {
+        status: response.status,
+        body: payload
+      })
+    }
+    return readSseEvents(response.body)
+  }
+
   private async call<T = unknown>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<Envelope<T>> {
     return request<T>({
       method,
@@ -802,13 +873,18 @@ export class UserScope {
   readonly ai = {
     /**
      * Sends one message and returns the answer — or, with `delivery: 'rtlayer'`, the 202's
-     * `channel` the answer will be published on (subscribe to it in the browser before sending).
+     * `channel` the answer will be published on (subscribe to it in the browser before sending); with
+     * `delivery: 'webhook'`, the 202's `messageId` the POST to `webhook.url` will carry; with `delivery: 'stream'`,
+     * the answer's events as they arrive (`for await`), `done` last.
      * Refuses, before any request, what the API would refuse: a threadId with other characters,
-     * `rtlayer` without a threadId, a model name without its service, a jsonSchema without its responseType,
-     * more than 10 attachments or one that is not https.
+     * `rtlayer` without a threadId, `webhook` without an https `webhook.url`, a model name without its service,
+     * a jsonSchema without its responseType, more than 10 attachments or one that is not https.
      */
-    send: (async (params: AiSendParams): Promise<AiReply | AiAccepted> => {
+    send: (async (params: AiSendParams): Promise<AiReply | AiAccepted | AiQueued | AsyncIterable<AiStreamEvent>> => {
       const body: Record<string, unknown> = { message: required('message', params?.message) }
+      if (params.delivery !== undefined && !AI_DELIVERIES.includes(params.delivery)) {
+        throw new ViaSocketError(`ai.send: delivery is one of ${AI_DELIVERIES.join(', ')}`, { status: null })
+      }
       if (params.threadId !== undefined) {
         if (!AI_THREAD_ID.test(params.threadId)) {
           throw new ViaSocketError('ai.send: threadId is letters, digits, - and _, up to 100 characters', { status: null })
@@ -833,6 +909,7 @@ export class UserScope {
       }
       if (params.model) body.model = params.model
       if (params.service) body.service = params.service
+      if (params.apikey) body.apikey = params.apikey
       if (params.tools?.length) {
         if (params.tools.length > AI_MAX_TOOLS) throw new ViaSocketError(`ai.send: at most ${AI_MAX_TOOLS} tools in one call`, { status: null })
         body.extra_tools = params.tools.map((tool) => ({
@@ -867,6 +944,19 @@ export class UserScope {
         })
       }
       if (params.delivery) body.delivery = params.delivery
+      if (params.delivery === 'webhook') {
+        const url = required('webhook.url', params.webhook?.url)
+        if (!/^https:\/\//i.test(url)) throw new ViaSocketError('ai.send: webhook.url is https only', { status: null })
+        const headers = params.webhook?.headers ?? {}
+        if (Object.keys(headers).length > AI_MAX_WEBHOOK_HEADERS) {
+          throw new ViaSocketError(`ai.send: at most ${AI_MAX_WEBHOOK_HEADERS} webhook headers`, { status: null })
+        }
+        body.webhook = { url, headers }
+      } else if (params.webhook) {
+        throw new ViaSocketError('ai.send: webhook goes with delivery "webhook"', { status: null })
+      }
+
+      if (params.delivery === 'stream') return this.streamAi(body)
 
       const { data } = await this.call<{
         thread_id: string
@@ -874,9 +964,19 @@ export class UserScope {
         content?: string | Record<string, unknown>
         finish_reason?: string
         channel?: string
+        model?: string
+        usage?: AiUsage
       }>('POST', '/embed/ai/message', body)
       if (params.delivery === 'rtlayer') return { threadId: data.thread_id, messageId: data.message_id, channel: data.channel ?? '' }
-      return { threadId: data.thread_id, messageId: data.message_id, content: data.content ?? '', finishReason: data.finish_reason ?? '' }
+      if (params.delivery === 'webhook') return { threadId: data.thread_id, messageId: data.message_id }
+      return {
+        threadId: data.thread_id,
+        messageId: data.message_id,
+        content: data.content ?? '',
+        finishReason: data.finish_reason ?? '',
+        ...(data.model ? { model: data.model } : {}),
+        ...(data.usage ? { usage: data.usage } : {})
+      }
     }) as unknown as AiSend,
 
     /** This user's threads in this project, most recently active first. */

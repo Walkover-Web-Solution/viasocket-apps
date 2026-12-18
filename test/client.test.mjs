@@ -474,6 +474,92 @@ test('ai.send refuses what the API would refuse, before any request', async () =
   assert.equal(calls.length, 0)
 })
 
+test('ai.send passes apikey and returns model and usage when the sync reply carries them', async () => {
+  const usage = { total_tokens: 47, input_tokens: 42, output_tokens: 5, cached_tokens: 0, cost: 0.0000072 }
+  const { user, calls } = client([ok({ thread_id: 't1', message_id: 'm1', content: 'hi', finish_reason: 'completed', model: 'gpt-6-luna', usage })])
+  const reply = await user.ai.send({ threadId: 't1', message: 'hi', model: 'gtwy:chat:fast', apikey: 'sk-product-own' })
+  assert.deepEqual(JSON.parse(calls[0].body), { message: 'hi', thread_id: 't1', model: 'gtwy:chat:fast', apikey: 'sk-product-own' })
+  assert.deepEqual(reply, { threadId: 't1', messageId: 'm1', content: 'hi', finishReason: 'completed', model: 'gpt-6-luna', usage })
+  // An older viaSocket answers without them: the keys are absent, not undefined.
+  const older = client([ok({ thread_id: 't1', message_id: 'm2', content: 'hi', finish_reason: 'completed' })])
+  assert.deepEqual(await older.user.ai.send({ message: 'hi' }), { threadId: 't1', messageId: 'm2', content: 'hi', finishReason: 'completed' })
+})
+
+test('ai.send with delivery webhook sends the webhook as the API takes it and returns the 202 ids', async () => {
+  const { user, calls } = client([{ status: 202, body: { success: true, message: 'Message accepted, the reply will be sent to the webhook', data: { thread_id: 'research-4471', message_id: 'm9' } } }])
+  const queued = await user.ai.send({
+    threadId: 'research-4471',
+    message: 'Research acme-corp.com',
+    delivery: 'webhook',
+    webhook: { url: 'https://app.example.com/ai-answers/4471', headers: { 'x-webhook-secret': 's' } }
+  })
+  assert.deepEqual(JSON.parse(calls[0].body), {
+    message: 'Research acme-corp.com',
+    thread_id: 'research-4471',
+    delivery: 'webhook',
+    webhook: { url: 'https://app.example.com/ai-answers/4471', headers: { 'x-webhook-secret': 's' } }
+  })
+  assert.deepEqual(queued, { threadId: 'research-4471', messageId: 'm9' })
+  // headers default to {} so the API never sees `undefined`
+  const bare = client([{ status: 202, body: { success: true, data: { thread_id: 't', message_id: 'm' } } }])
+  await bare.user.ai.send({ message: 'x', delivery: 'webhook', webhook: { url: 'https://app.example.com/a' } })
+  assert.deepEqual(JSON.parse(bare.calls[0].body).webhook, { url: 'https://app.example.com/a', headers: {} })
+})
+
+test('ai.send refuses a webhook send the API would refuse, before any request', async () => {
+  const { user, calls } = client([])
+  await assert.rejects(() => user.ai.send({ message: 'x', delivery: 'webhook' }), /webhook\.url is required/)
+  await assert.rejects(() => user.ai.send({ message: 'x', delivery: 'webhook', webhook: { url: 'http://app.example.com/a' } }), /https only/)
+  await assert.rejects(() => user.ai.send({ message: 'x', webhook: { url: 'https://app.example.com/a' } }), /webhook goes with delivery "webhook"/)
+  await assert.rejects(() => user.ai.send({ message: 'x', delivery: 'email' }), /delivery is one of/)
+  const many = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`h${i}`, 'v']))
+  await assert.rejects(() => user.ai.send({ message: 'x', delivery: 'webhook', webhook: { url: 'https://a.example.com', headers: many } }), /at most 20 webhook headers/)
+  assert.equal(calls.length, 0)
+})
+
+test('ai.send with delivery stream yields each event as it arrives, even one cut in half by a chunk', async () => {
+  const events = [
+    { event: 'thread', thread_id: 'support-7f3a9c' },
+    { event: 'start', model: 'gpt-6-luna', service: 'openai', requested_model: 'gtwy:chat:fast', message_id: 'm1' },
+    { event: 'delta', content: 'Order' },
+    { event: 'delta', content: ' 4471 has shipped.' },
+    { event: 'done', usage: { total_tokens: 10, cost: 0.00001 }, message_id: 'm1', finish_reason: 'completed', response: { data: { content: 'Order 4471 has shipped.', model: 'gpt-6-luna', message_id: 'm1', finish_reason: 'completed' } } }
+  ]
+  const text = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')
+  // Chunk boundaries fall inside a frame and inside a JSON string.
+  const cuts = [7, 70, 71, 150, text.length]
+  const chunks = cuts.map((end, i) => text.slice(i ? cuts[i - 1] : 0, end))
+  const calls = []
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method, headers: init.headers, body: init.body })
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(encoder.encode(chunk))
+        controller.close()
+      }
+    })
+    return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+  }
+  const viasocket = new ViaSocket({ orgId: '4160', projectId: 'proj9U0smb62', secret: 's3cret', fetch: fetchImpl })
+  const got = []
+  for await (const event of await viasocket.user('u').ai.send({ threadId: 'support-7f3a9c', message: 'Where is my order?', delivery: 'stream' })) got.push(event)
+  assert.deepEqual(got, events)
+  assert.equal(calls[0].url, 'https://flow-api.viasocket.com/embed/ai/message')
+  assert.match(calls[0].headers.authorization, /^eyJ/)
+  assert.deepEqual(JSON.parse(calls[0].body), { message: 'Where is my order?', thread_id: 'support-7f3a9c', delivery: 'stream' })
+})
+
+test('ai.send with delivery stream throws the refusal as JSON, with its status, instead of a stream', async () => {
+  const { user } = client([{ status: 422, body: { success: false, message: 'service must be one of openai, anthropic, gemini' } }])
+  await assert.rejects(() => user.ai.send({ message: 'x', delivery: 'stream', model: 'gpt-6-luna', service: 'opnai' }), (error) => {
+    assert.ok(error instanceof ViaSocketError)
+    assert.equal(error.status, 422)
+    assert.match(error.message, /service must be one of/)
+    return true
+  })
+})
+
 test('ai.send passes the attached files as the API takes them, with the type only when given', async () => {
   const { user, calls } = client([ok({ thread_id: 't1', message_id: 'm1', content: 'A dog runs across a beach.', finish_reason: 'completed' })])
   const reply = await user.ai.send({

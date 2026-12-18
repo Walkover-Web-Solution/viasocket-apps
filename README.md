@@ -269,6 +269,18 @@ const reply = await user.ai.send({
   ]
 })
 reply.content // the answer; with responseType 'json_object' or 'json_schema', the parsed object
+reply.model // the model that ran, and reply.usage its tokens and cost (both absent on a viaSocket older than 2026-12-18)
+
+// Nobody waiting: a 202 now, the answer POSTed to your endpoint under the same messageId (viasocket.com/docs/ai/webhook.md)
+const { messageId } = await user.ai.send({ message, delivery: 'webhook', webhook: { url: 'https://app.example.com/ai-answers/4471', headers: { 'x-webhook-secret': process.env.AI_WEBHOOK_SECRET } } })
+
+// The answer as it is written: events, `done` last (viasocket.com/docs/ai/stream.md)
+for await (const event of await user.ai.send({ threadId, message, delivery: 'stream' })) {
+  if (event.event === 'delta') process.stdout.write(event.content)
+}
+
+// Your own provider key for this call, instead of viaSocket's: apikey, with the service it belongs to
+await user.ai.send({ message, model: 'gpt-6-luna', service: 'openai', apikey: process.env.OPENAI_API_KEY })
 
 // Files the user attached: up to 10 public https URLs. Images, PDFs and documents go to models that take them; video needs a Gemini model.
 await user.ai.send({ threadId, message: 'What happens in this clip?', service: 'gemini', model: 'gemini-3.1-pro-preview', attachments: [{ url: 'https://cdn.example.com/clip.mp4', type: 'video' }] })
@@ -598,7 +610,7 @@ The screens, the callback and the setup are in
 | `user.renameFlow(scriptId, { title, description, meta })` | Rename a flow; `meta` comes back as `metadata` in the prebuilt UI's events. |
 | `user.listConnections()` | Every app this user has connected: `id` is the `auth_id` (no `identifier` key), with `service_id`, `service_name`, `connection_label` and `isExpired`; `isExpired: true` means reconnect it in place with `connect({ authId })`. |
 | `user.revokeConnection(authId)` | Disconnect an app. Pause its flows first. |
-| `user.ai.send({ message, threadId, prompt, tools, mcpServers, attachments, responseType, delivery })` | One message to the assistant we run for this user. Returns `{ threadId, messageId, content, finishReason }`, or `{ threadId, messageId, channel }` with `delivery: 'rtlayer'`. |
+| `user.ai.send({ message, threadId, prompt, tools, mcpServers, attachments, responseType, model, service, apikey, delivery, webhook })` | One message to the assistant we run for this user. Returns `{ threadId, messageId, content, finishReason, model, usage }`; `{ threadId, messageId, channel }` with `delivery: 'rtlayer'`; `{ threadId, messageId }` with `delivery: 'webhook'` (the answer is POSTed to `webhook.url`); an async iterable of events with `delivery: 'stream'`. `apikey` runs the call on your own provider key. |
 | `user.ai.threads()` / `user.ai.history(threadId, { page })` | This user's threads, newest first (`title` is `null` until the AI writes it); one thread's messages, 40 exchanges a page. |
 | `user.ai.rtlayerToken()` | A 48-hour subscribe token for the browser, with the `channelPrefix` every thread's channel starts with. |
 | `user.memory.token({ expiresIn })` | A fresh AI-memory token, `{ token, url, mcpUrl, me, spaces, expiresIn }`; 60 to 86400 seconds, default 3600. Take a short one for an AI's tool headers or an agent. |
