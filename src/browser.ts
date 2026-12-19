@@ -73,6 +73,13 @@ export interface ConnectOptions {
    */
   authId?: string
   /**
+   * Input keys the user fixes once, right after the app's sign-in (`['channel']` for Slack, a
+   * spreadsheet id for Sheets). The popup lists the choices from the user's own account; the values
+   * stay with the connection and viaSocket puts them over the `inputData` of every run, so the
+   * product never asks for them and cannot change them. Only the user can, by connecting again.
+   */
+  fixedFields?: string[]
+  /**
    * Called if the connection completes after `connect()` already rejected with `'closed'` — the
    * close was inferred while the user was still on the app's sign-in page. Treat it exactly like
    * a resolved `connect()`.
@@ -91,6 +98,7 @@ interface ConnectScriptOptions {
   filteredActions?: string[]
   skipActionSelection?: boolean
   authId?: string
+  fixedFields?: string[]
 }
 
 export interface ConnectResult {
@@ -219,6 +227,7 @@ export async function connect(options: ConnectOptions): Promise<ConnectResult> {
     if (options.actions?.length) scriptOptions.filteredActions = options.actions
     if (options.skipActionSelection) scriptOptions.skipActionSelection = true
     if (options.authId) scriptOptions.authId = options.authId
+    if (options.fixedFields?.length) scriptOptions.fixedFields = options.fixedFields
     if (Object.keys(scriptOptions).length) open(options.embedToken, serviceId, scriptOptions)
     else open(options.embedToken, serviceId)
   })
