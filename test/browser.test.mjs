@@ -32,6 +32,17 @@ test('passes actions, skipActionSelection and authId together', async () => {
   assert.deepEqual(seen, { filteredActions: ['row1jrbor'], skipActionSelection: true, authId: 'auth_x' })
 })
 
+test('passes fixedFields to the connect script, so the popup asks the user to fix them', async () => {
+  let seen
+  window.openViasocketConnection = (token, serviceId, options) => {
+    seen = options
+    queueMicrotask(() => post({ type: 'viasocket_connection_success', serviceId, data: { id: 'auth_fixed' } }))
+  }
+  const result = await connect({ embedToken: 't', serviceId: 'rowbu58rc', actions: ['row1jrbor'], fixedFields: ['channel'] })
+  assert.deepEqual(seen, { filteredActions: ['row1jrbor'], fixedFields: ['channel'] })
+  assert.equal(result.authId, 'auth_fixed', 'the product still gets a plain authId')
+})
+
 test('without options, opens a new connection exactly as before', async () => {
   let args
   window.openViasocketConnection = (...a) => {
