@@ -269,7 +269,6 @@ const reply = await user.ai.send({
   ]
 })
 reply.content // the answer; with responseType 'json_object' or 'json_schema', the parsed object
-reply.model // the model that ran, and reply.usage its tokens and cost (both absent on a viaSocket older than 2026-12-18)
 
 // Nobody waiting: a 202 now, the answer POSTed to your endpoint under the same messageId (viasocket.com/docs/ai/webhook.md)
 const { messageId } = await user.ai.send({ message, delivery: 'webhook', webhook: { url: 'https://app.example.com/ai-answers/4471', headers: { 'x-webhook-secret': process.env.AI_WEBHOOK_SECRET } } })
@@ -610,7 +609,7 @@ The screens, the callback and the setup are in
 | `user.renameFlow(scriptId, { title, description, meta })` | Rename a flow; `meta` comes back as `metadata` in the prebuilt UI's events. |
 | `user.listConnections()` | Every app this user has connected: `id` is the `auth_id` (no `identifier` key), with `service_id`, `service_name`, `connection_label` and `isExpired`; `isExpired: true` means reconnect it in place with `connect({ authId })`. |
 | `user.revokeConnection(authId)` | Disconnect an app. Pause its flows first. |
-| `user.ai.send({ message, threadId, prompt, tools, mcpServers, attachments, responseType, model, service, apikey, delivery, webhook })` | One message to the assistant we run for this user. Returns `{ threadId, messageId, content, finishReason, model, usage }`; `{ threadId, messageId, channel }` with `delivery: 'rtlayer'`; `{ threadId, messageId }` with `delivery: 'webhook'` (the answer is POSTed to `webhook.url`); an async iterable of events with `delivery: 'stream'`. `apikey` runs the call on your own provider key. |
+| `user.ai.send({ message, threadId, prompt, tools, mcpServers, attachments, responseType, model, service, apikey, delivery, webhook })` | One message to the assistant we run for this user. Returns `{ threadId, messageId, content, finishReason }`; `{ threadId, messageId, channel }` with `delivery: 'rtlayer'`; `{ threadId, messageId }` with `delivery: 'webhook'` (the answer is POSTed to `webhook.url`); an async iterable of events with `delivery: 'stream'`. `apikey` runs the call on your own provider key. |
 | `user.ai.threads()` / `user.ai.history(threadId, { page })` | This user's threads, newest first (`title` is `null` until the AI writes it); one thread's messages, 40 exchanges a page. |
 | `user.ai.rtlayerToken()` | A 48-hour subscribe token for the browser, with the `channelPrefix` every thread's channel starts with. |
 | `user.memory.token({ expiresIn })` | A fresh AI-memory token, `{ token, url, mcpUrl, me, spaces, expiresIn }`; 60 to 86400 seconds, default 3600. Take a short one for an AI's tool headers or an agent. |

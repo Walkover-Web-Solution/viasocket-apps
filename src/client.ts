@@ -19,7 +19,6 @@ import type {
   AiAccepted,
   AiQueued,
   AiStreamEvent,
-  AiUsage,
   AiAttachment,
   AiHistoryPage,
   AiReply,
@@ -964,19 +963,10 @@ export class UserScope {
         content?: string | Record<string, unknown>
         finish_reason?: string
         channel?: string
-        model?: string
-        usage?: AiUsage
       }>('POST', '/embed/ai/message', body)
       if (params.delivery === 'rtlayer') return { threadId: data.thread_id, messageId: data.message_id, channel: data.channel ?? '' }
       if (params.delivery === 'webhook') return { threadId: data.thread_id, messageId: data.message_id }
-      return {
-        threadId: data.thread_id,
-        messageId: data.message_id,
-        content: data.content ?? '',
-        finishReason: data.finish_reason ?? '',
-        ...(data.model ? { model: data.model } : {}),
-        ...(data.usage ? { usage: data.usage } : {})
-      }
+      return { threadId: data.thread_id, messageId: data.message_id, content: data.content ?? '', finishReason: data.finish_reason ?? '' }
     }) as unknown as AiSend,
 
     /** This user's threads in this project, most recently active first. */

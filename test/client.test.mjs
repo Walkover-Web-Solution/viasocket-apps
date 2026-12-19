@@ -474,15 +474,11 @@ test('ai.send refuses what the API would refuse, before any request', async () =
   assert.equal(calls.length, 0)
 })
 
-test('ai.send passes apikey and returns model and usage when the sync reply carries them', async () => {
-  const usage = { total_tokens: 47, input_tokens: 42, output_tokens: 5, cached_tokens: 0, cost: 0.0000072 }
-  const { user, calls } = client([ok({ thread_id: 't1', message_id: 'm1', content: 'hi', finish_reason: 'completed', model: 'gpt-6-luna', usage })])
+test('ai.send passes apikey as the API takes it', async () => {
+  const { user, calls } = client([ok({ thread_id: 't1', message_id: 'm1', content: 'hi', finish_reason: 'completed' })])
   const reply = await user.ai.send({ threadId: 't1', message: 'hi', model: 'gtwy:chat:fast', apikey: 'sk-product-own' })
   assert.deepEqual(JSON.parse(calls[0].body), { message: 'hi', thread_id: 't1', model: 'gtwy:chat:fast', apikey: 'sk-product-own' })
-  assert.deepEqual(reply, { threadId: 't1', messageId: 'm1', content: 'hi', finishReason: 'completed', model: 'gpt-6-luna', usage })
-  // An older viaSocket answers without them: the keys are absent, not undefined.
-  const older = client([ok({ thread_id: 't1', message_id: 'm2', content: 'hi', finish_reason: 'completed' })])
-  assert.deepEqual(await older.user.ai.send({ message: 'hi' }), { threadId: 't1', messageId: 'm2', content: 'hi', finishReason: 'completed' })
+  assert.deepEqual(reply, { threadId: 't1', messageId: 'm1', content: 'hi', finishReason: 'completed' })
 })
 
 test('ai.send with delivery webhook sends the webhook as the API takes it and returns the 202 ids', async () => {

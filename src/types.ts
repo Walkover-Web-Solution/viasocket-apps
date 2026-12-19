@@ -503,7 +503,7 @@ export interface AiWebhook {
   headers?: Record<string, string>
 }
 
-/** Tokens and cost of one message, as the AI service reports them. */
+/** Tokens and cost of one message, as the AI service reports them in a stream's `done` event. */
 export interface AiUsage {
   total_tokens?: number
   input_tokens?: number
@@ -522,10 +522,6 @@ export interface AiReply {
   content: string | Record<string, unknown>
   /** `completed`, `truncated` (out of output tokens), or `tool_call` (stopped to call a tool). */
   finishReason: 'completed' | 'truncated' | 'tool_call' | string
-  /** The model that ran (a tag resolves to one). Absent on a viaSocket older than 2026-12-18. */
-  model?: string
-  /** Tokens and cost of this message. Absent on a viaSocket older than 2026-12-18. */
-  usage?: AiUsage
 }
 
 /** The acknowledgement of a send with `delivery: 'rtlayer'`; the answer follows on `channel`. */
