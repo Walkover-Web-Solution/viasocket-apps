@@ -18,14 +18,18 @@ project. End the plan with the notes line on journey.md.
 
 ## 3. Sign in
 
-viaSocket's calls need a sign-in. A job may need one or both of these:
+viaSocket's calls need a sign-in. There are two, and neither works in the other's place:
 
-- **The product's three keys,** for anything the product's users do: setup.md
-- **The developer's own token,** for the product's own automations, plug or MCP server:
-  agent-access.md
+- **The product's keys** (`VIASOCKET_EMBED_SECRET`, with the org and project ids) sign calls for the product's end
+  users, in its embed project: setup.md
+- **The developer's token** (`VIASOCKET_AGENT_TOKEN`) reads and changes the developer's own workspace (their flows
+  and connections, the plug, the MCP server): agent-access.md
 
-Each page lists its ways to sign in, in the order to try them. If one fails, say so in one line and give the
-developer the next one's link.
+Before you ask for one, name it and say what it is for.
+
+Each page says which one way fits your session. Take it without asking which they prefer: never list the ways to
+the developer, and never explain why the other ways do not fit. When the way is a paste from them, ask in your first reply, beside
+the plan. If it fails, say so in one line and give the developer the next one's link.
 
 ## 4. Build and test
 

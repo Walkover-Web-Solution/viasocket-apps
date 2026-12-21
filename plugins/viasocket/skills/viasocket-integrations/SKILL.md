@@ -41,6 +41,9 @@ and can stay focused on the problem you're solving.
 - Run tasks on schedules, app events or webhooks, with optional human approvals, all on viaSocket's servers.
   Automations can belong to the product or its users and be created programmatically or through embedded interfaces.
   The ways to use automations, and the guide for each: references/docs/automations.md
+- **Editing an existing flow.** A flow built in viaSocket's editor has steps of several kinds (JavaScript, API
+  call, app action, variable, if/else). Change, add, move or delete one step and keep the rest:
+  references/edit-flows.md
 
 ## AI
 

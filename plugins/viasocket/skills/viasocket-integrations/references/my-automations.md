@@ -20,6 +20,12 @@ each app's sign-in and tokens, and keeps every run under Automations at https://
 
 "Finished when" says what the report must show for either.
 
+**What Save Steps writes.** JavaScript steps: a branch is an `if` inside a step's code, and an app's action is a call
+from a step's code. It publishes at once, with no draft. That is the shortest way to a working flow. The editor's
+other kinds of step (an if/else block, an app action, an API call or a variable as its own step) and a draft to
+review are on edit-flows.md, which changes one step at a time. A flow that was
+built in viaSocket's editor is changed there, because Save Steps would replace its steps.
+
 The other two kinds of automation have their own pages. One per end user, on that user's own connections:
 docs/automations.md. End users building their own: docs/embed.md. They
 never share a connection with this page: the developer's connections serve the product, never an end user.
@@ -43,7 +49,8 @@ the MCP server adds.
 Eight calls are `POST https://flow.sokt.io/func/<id>`. They answer HTTP 200 even when refused, and the refusal is in
 the body (`success: false`, or `error`). The seven that build and test a flow are routes on `flow-api.viasocket.com`
 and answer real statuses: 400 names the field, 401 is a missing or wrong token, 403 a flow or connection of another
-workspace, 404 an id that names nothing. Reads change nothing. Writes need the developer's yes.
+workspace, 404 an id that names nothing. A flow id (`script_id`) is exactly 12 letters and digits: a malformed one
+answers 400 `Invalid scriptId`. Reads change nothing. Writes need the developer's yes.
 
 **On `POST https://flow.sokt.io/func/<id>`:**
 
@@ -70,7 +77,8 @@ workspace, 404 an id that names nothing. Reads change nothing. Writes need the d
 **On `https://flow-api.viasocket.com`:**
 
 - **Get Flow** (read): `GET /automations/<script_id>` → `{ script_id, title, status, trigger, steps, variables,
-  version, webhook_url_of_flow }` (`webhook_url_of_flow` only for a webhook trigger).
+  other_steps, version, webhook_url_of_flow }` (`webhook_url_of_flow` only for a webhook trigger). `other_steps`
+  lists the steps built in the editor (`stepname`, `type`: an app action, an API call, an if/else, a comment).
 - **Options** (read: runs the field's own lookup on the connection): `POST /automations/options`,
   `{ "action_id" or "trigger_id", "auth_id", "fieldKey": "<the PICK key, its full dotted path>",
   "existingFields": { <the keys picked so far> }, "search": "<typed text, optional>",
@@ -205,8 +213,14 @@ step is saved. Pause (`2`) or delete (`0`) stops it. A cron runs in the workspac
 docs/automations.md ("The trigger"). So a webhook trigger may also carry `transformCode` and
 `customResponse`. A run in the history list has the fields that page's "Run history" describes.
 
-**Edit** = Get Flow → change → Save Steps with every step. A step left out is deleted. If Get Flow answers
-`steps: []` for a flow you know has steps, the read failed. Do not Save Steps: check the sign-in and read again.
+**Edit.** Get Flow first; its `other_steps` says which way:
+
+- **`other_steps` is empty:** change the steps and Save Steps with every step. A step left out is deleted.
+- **`other_steps` is not empty:** Save Steps would replace those steps with JavaScript steps. Edit that flow one step
+  at a time: edit-flows.md.
+
+If Get Flow answers `steps: []` for a flow you know has steps, the read failed. Do not Save Steps: check the sign-in
+and read again.
 
 ## Step code
 

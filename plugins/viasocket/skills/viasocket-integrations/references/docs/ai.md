@@ -82,9 +82,9 @@ The response (`askAi` returns its `data`):
 | --- | --- | --- | --- |
 | `message` | string | yes | What the user said, up to 50,000 characters. Only the new message: viaSocket keeps the history. |
 | `thread_id` | string | no | `[A-Za-z0-9_-]`, ≤ 100 chars, **the product’s own string** (`support-<uuid>`); first message creates the thread. Omitted: a new thread, id in the reply. Earlier messages are read by the model, so an independent judgement gets its own thread (`triage-<ticket id>`). |
-| `prompt` | string | no | System prompt, up to 50,000 characters, **for this call only** (not stored: send it every time). `{{orgId}}` (the viaSocket workspace), `{{projectId}}` and `{{userId}}` (viaSocket’s own id for this user, not the product’s `unique_identifier`) are filled in. Name the tools and when to use each. |
+| `prompt` | string | no | System prompt, up to 50,000 characters, **for this call only** (not stored: send it every time). `{{orgId}}` (the viaSocket workspace), `{{projectId}}` and `{{userId}}` (viaSocket’s own id for this user, not the product’s `unique_identifier`) are filled in. Name the tools and when to use each. Keep its start identical on every send and put changing text at the end: OpenAI models read a repeated start from the provider’s cache, across sends and threads, and `usage.cached_tokens` counts it. |
 | `response_type` | string | no | `text` (default), `json_object`, or `json_schema`. With a JSON type the sync `data.content` is the parsed object; on a webhook and a stream it is a string. |
-| `json_schema` | object | with `json_schema` | `{ "name": "...", "schema": { ... }, "strict": true }`. Only with `response_type: "json_schema"`. On an Anthropic model an array’s `minItems` above 1 is refused by the provider (400); leave it out or use another service. |
+| `json_schema` | object | with `json_schema` | `{ "name": "...", "schema": { ... }, "strict": true }`. Only with `response_type: "json_schema"`. Anthropic models refuse (400) number and length limits (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`), `minItems` above 1 and recursive schemas: write a range in the field’s `description` and check it in code. |
 | `model`, `service` | string | no | `model` is a **tag** for the job (`gtwy:classification:fast`; ai/models.md) or a model name. A model name needs its `service`; a tag may come alone. **On every call** — a thread does not remember the model. Omit both for the model configured on viaSocket’s agent. |
 | `apikey` | string | no | The product’s own key for the provider that runs (`service`’s; OpenAI’s when `model` and `service` are left out). The run is made on it instead of on viaSocket’s. **On every call**, like the model. A key the provider refuses fails the message with the provider’s reason; nothing runs on viaSocket’s key. |
 | `extra_tools` | array | no | The product’s HTTP endpoints the assistant may call, up to 20: ai/tools.md. For this call only, like `prompt`: a thread does not keep them. |
@@ -94,9 +94,10 @@ The response (`askAi` returns its `data`):
 | `webhook` | object | with `delivery: "webhook"` | `{ "url": "https://…", "headers"?: { … } }`: ai/webhook.md. Forbidden with any other `delivery`. |
 
 Reply: `data.content` the answer; `data.thread_id`; `data.message_id` (shared by the user message and its reply in
-history); `finish_reason` = `completed` | `truncated` (out of output tokens — ask for shorter) | `tool_call`. The sync
-reply names neither the model nor the usage; the webhook answer and the stream’s `start` and `done` events do, so a
-product that meters cost per message sends with one of those.
+history); `finish_reason` = `completed` | `truncated` (out of output tokens — ask for shorter) | `tool_call` |
+`maximum_iteration_limit_reached` (the limit on tool rounds was hit: tools were switched off and the model answered
+with what it had). The sync reply names neither the model nor the usage; the webhook answer and the stream’s `start`
+and `done` events do, so a product that meters cost per message sends with one of those.
 
 ## Threads and history
 
@@ -188,6 +189,7 @@ export async function triage(ticket, ownerId) { // ownerId: the account the tick
 | 400 `model or service does not exist!` | Not a model name viaSocket serves; send a tag instead (ai/models.md). |
 | 400 with the provider’s own refusal (`Incorrect API key provided…`) | The `apikey` sent was refused by its provider, or belongs to another provider than `service`. Fix the key, or leave `apikey` out to run on viaSocket’s. |
 | 402 `Plan credits are exhausted` / `…credits limit for the billing period` | The workspace’s plan, or the project’s own limit, has no AI credits left. Every message answers 402 until the plan is upgraded or the project’s limit raised in viaSocket; nothing to retry. |
+| 400 `output_config.format.schema: … not supported` | A keyword Anthropic refuses in `json_schema`; remove it (the `json_schema` row lists them). |
 | Prose instead of the JSON object | The model ignores `json_schema` (ai/models.md); pick another. |
 | 422 `Validation error` | `service` misspelled (`openai`, `anthropic`, `gemini`). |
 | 429 | The AI service behind viaSocket refused the volume (viaSocket itself sets no rate limit). Wait and retry. |

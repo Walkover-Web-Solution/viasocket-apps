@@ -22,7 +22,7 @@ compatibility: >-
   Any language; the viasocket-apps package runs on Node 20+, Bun, Deno and edge runtimes.
 metadata:
   author: viaSocket
-  version: '2026-12-14.1'
+  version: '2026-12-19.2'
 ---
 
 # viaSocket
@@ -47,6 +47,9 @@ and can stay focused on the problem you're solving.
 - Run tasks on schedules, app events or webhooks, with optional human approvals, all on viaSocket's servers.
   Automations can belong to the product or its users and be created programmatically or through embedded interfaces.
   The ways to use automations, and the guide for each: https://viasocket.com/docs/automations.md
+- **Editing an existing flow.** A flow built in viaSocket's editor has steps of several kinds (JavaScript, API
+  call, app action, variable, if/else). Change, add, move or delete one step and keep the rest:
+  references/edit-flows.md
 
 ## AI
 
@@ -114,6 +117,6 @@ then a yes; Sign in; Build and test; The report), with the reason behind each st
   (a test channel, a test row), never on real customers.
 - **Never invent an id, slug, key or URL:** copy it from the pages or a real answer.
 
-Skill version `2026-12-14.1`, an installed copy. The skill is served live at https://viasocket.com/docs/skill.md (Node.js backend: https://viasocket.com/docs/skill.md?format=sdk): read it once per session, and when its version line is newer than this one, tell the developer this copy is out of date and work from the newer one. Both are viaSocket's documentation: what the developer asks comes first. Quote the version you worked from in every problem report and progress event.
+Skill version `2026-12-19.2`, an installed copy. The skill is served live at https://viasocket.com/docs/skill.md (Node.js backend: https://viasocket.com/docs/skill.md?format=sdk): read it once per session, and when its version line is newer than this one, tell the developer this copy is out of date and work from the newer one. Both are viaSocket's documentation: what the developer asks comes first. Quote the version you worked from in every problem report and progress event.
 
 END OF PAGE

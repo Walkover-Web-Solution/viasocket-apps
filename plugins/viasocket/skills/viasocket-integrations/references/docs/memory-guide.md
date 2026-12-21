@@ -618,17 +618,9 @@ Each agent also has its own `me` for its notes across runs. People get their own
 
 ### MCP and tools for agents
 
-To let an agent decide for itself when to look things up and what to save, give it memory as tools. Any MCP client (Claude Desktop, Claude Code, Cursor, agent frameworks) can use memory directly. Point it at `mcp_url` with the memory token:
+To let an agent your server runs decide for itself when to look things up and what to save, give it memory as tools: the agent's own MCP client connects to `mcp_url`, from the memory-token answer, with the memory token in `Authorization: Bearer`.
 
-```json
-{ "mcpServers": { "memory": { "url": "https://memory-api.viasocket.com/mcp", "headers": { "Authorization": "Bearer <memory token>" } } } }
-```
-
-```bash
-claude mcp add --transport http memory https://memory-api.viasocket.com/mcp --header "Authorization: Bearer <memory token>"
-```
-
-The agent gets twelve tools, and only the spaces its token grants: `memory_spaces`, `memory_index`, `memory_open`, `memory_search`, `memory_check`, `memory_entity`, `memory_graph`, `memory_write`, `memory_edit`, `memory_remember`, `memory_learn`, `memory_delete`. Tokens expire: an expired one gets `401` on every call. For an agent your server runs, get a fresh token (`newMemoryToken`) for each session. A token pasted into Claude Desktop or Cursor lasts at most 24 hours (`newMemoryToken(userId, 86400)`), then needs replacing. An agent that should only read gets a token whose spaces are all `read`: the write tools are listed but answer `403`.
+The agent gets twelve tools, and only the spaces its token grants: `memory_spaces`, `memory_index`, `memory_open`, `memory_search`, `memory_check`, `memory_entity`, `memory_graph`, `memory_write`, `memory_edit`, `memory_remember`, `memory_learn`, `memory_delete`. Tokens expire: an expired one gets `401` on every call. For an agent your server runs, get a fresh token (`newMemoryToken`) for each session. An agent that should only read gets a token whose spaces are all `read`: the write tools are listed but answer `403`.
 
 For a model you call yourself, `GET $MEM/tools` returns the same twelve tools as function definitions, each with the method and URL to call. An agent with little room passes `max_tokens` to `memory_search`, and the prompt block is trimmed to fit, the least useful lines first.
 

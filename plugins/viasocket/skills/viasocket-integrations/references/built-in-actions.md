@@ -24,7 +24,7 @@ a PDF, a currency rate.
 
 | Built in | Use it to | app slug · key · version | `action_id` |
 | --- | --- | --- | --- |
-| [Run AI Model](https://viasocket.com/docs/viasocket-utilities/run-ai-model.md) | Write, classify, extract, read a page it is given a URL for, or search the web; the prompt decides the job. | `viasocket-utilities` · `Run_AI_Model` · `v5` | `rowskkqydb6f` |
+| [Run AI Model](https://viasocket.com/docs/viasocket-utilities/run-ai-model.md) | Write, classify, extract, read a page it is given a URL for, or search the web; the prompt decides the job. | `viasocket-utilities` · `Run_AI_Model` · `v7` | `rowskkqydb6f` |
 | [Run AI Model in Background](https://viasocket.com/docs/viasocket-utilities/run-ai-model-in-background.md) · waits: `async` | The same job at a lower price when the reply can come later; the run continues from the next step when it does. | `viasocket-utilities` · `Run_AI_Model_in_Background` · `v1` | `rowhjikegc45` |
 | [Delay ("Pause Workflow")](https://viasocket.com/docs/viasocket-utilities/pause-workflow.md) · waits: `delay` | Wait a fixed time before the next step. | `viasocket-utilities` · `Pause_Workflow` · `v32` | `row6hurrxf00` |
 | [Memory](https://viasocket.com/docs/memory/memory.md) · needs a connection | Keep a value between runs (key-value storage): the last id seen, a counter, a setting. Not AI memory (docs/memory-guide.md). | `memory` · `Memory` · `v3` | `rown00e31rlb` |
@@ -35,7 +35,7 @@ a PDF, a currency rate.
 | Built in | Use it to | app slug · key · version | `action_id` |
 | --- | --- | --- | --- |
 | [AI Image Generator](https://viasocket.com/docs/image-generator/ai-image-generator.md) · waits: `async` | Create or edit images with AI | `image-generator` · `AI_Image_Generator` · `v8` | `rowmjzkcfmmx` |
-| [Decision Maker](https://viasocket.com/docs/decisionmaker/decision-maker.md) | Evaluate input using configured yes/no, choice, or score questions and return decisions with confidence. | `decisionmaker` · `Decision_Maker` · `v4` | `row1yu6cpp0q` |
+| [Decision Maker](https://viasocket.com/docs/decisionmaker/decision-maker.md) | Evaluate input using configured yes/no, choice, or score questions and return decisions with confidence. | `decisionmaker` · `Decision_Maker` · `v6` | `row1yu6cpp0q` |
 | [Add Audio to Image](https://viasocket.com/docs/audio-image/add-audio-to-image.md) | Combine an image and an audio track to create a video. | `audio-image` · `Add_Audio_to_Image` · `v4` | `rowyks7n6hdh` |
 | [Transcribe Audio](https://viasocket.com/docs/speech-to-text/transcribe-audio.md) | Convert an audio file into a transcript with tone, a short summary, and key points. | `speech-to-text` · `Transcribe_Audio` · `v10` | `rowchi48nmy6` |
 | [Translate Text](https://viasocket.com/docs/text_translater/translate-text.md) | Translates the provided text into the selected language. | `text_translater` · `Translate_Text` · `v3` | `rowcyx7qgysg` |

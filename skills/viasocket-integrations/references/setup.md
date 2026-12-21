@@ -37,15 +37,17 @@ It prints a sign-in link. Send it to the developer, then wait (it lasts five min
 After **Allow** it writes the three keys to `.env`, with the developer's own token `VIASOCKET_AGENT_TOKEN`
 (agent-access.md), and prints one line naming the workspace and the project. When
 the workspace has no embed project, it makes one named after the folder. It never prints a secret, and neither do
-you: check `.env` by its key names, never its values.
+you: check `.env` by its key names, never its values. A job that needs only the developer's token, with no product
+users, signs in with `login` instead and makes no project: agent-access.md (way 2).
 
 When `.env` already has a working `VIASOCKET_AGENT_TOKEN`, it skips the sign-in and uses that token's workspace. To
 switch workspace, run `npx -y viasocket-apps login --no-open` first.
 
 When it stops without the keys, it says why:
 
-- **It lists several embed projects** (exit code 3): ask which is this product's, then run it again with
-  `--project <id>`, or with `--new` for a new one.
+- **It lists several embed projects** (exit code 3): `.env` names none of them, or setup would have taken that one.
+  Ask one short question that names the listed projects, then run it again yourself with `--project <id>`, or with
+  `--new` for a new one. Never hand the rerun to the developer.
 - **No sign-in arrived, or a call failed** (exit code 1): run it again and send the new link. If it fails again, use
   the keys page.
 

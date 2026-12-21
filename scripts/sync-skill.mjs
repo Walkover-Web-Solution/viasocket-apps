@@ -691,7 +691,6 @@ const WITHOUT_PLUGS = {
   'docs/embed': {
     sentences: [[/published in the Developer Hub \(https:\/\/viasocket\.com\/docs\/skill\/plugs\.md\)\./, 'published in the Developer Hub.']],
   },
-  working: { sentences: [[/for the product's own automations, plug or MCP server:/, "for the product's own automations or MCP server:"]] },
 }
 
 // The plugin always has the viaSocket MCP server, so the developer's sign-in is the server's own. The copy has no
@@ -868,6 +867,37 @@ const CONNECTOR_ONLY = {
     ],
     sentences: [[/From code, with the developer's token \(agent-access\.md\), read the project/, `Or make the change yourself, ${AS_DEVELOPER}: read the project`]],
   },
+  'edit-flows': {
+    sections: [
+      // Each curl sample with the developer's token becomes the bare call: the MCP server's tools carry the sign-in.
+      [
+        /```bash\n((?:(?!```)[^\n]*\n)*?[^\n]*\$VIASOCKET_AGENT_TOKEN(?:(?!```)[^\n]*\n)*)```/g,
+        (m, block) => {
+          const out = []
+          for (const part of block.replace(/ \\\n\s*/g, ' ').trim().split('\n')) {
+            if (!part.trim()) continue
+            if (part.startsWith('#')) {
+              out.push(out.length ? `\n${part}` : part)
+              continue
+            }
+            const url = part.match(/"(https:[^"]+)"/)?.[1]
+            if (!part.startsWith('curl ') || !url) throw new Error(`edit-flows: not a curl line: ${part}`)
+            const method = part.match(/-X (\w+)/)?.[1] ?? 'GET'
+            const body = part.match(/-d '([^']*)'/)?.[1]
+            out.push(`${method} ${url.replace(/\$([A-Z_]+)/g, (v, name) => `<${name.toLowerCase()}>`)}${body ? `\n${body.trim()}` : ''}`)
+          }
+          return `\`\`\`\n${out.join('\n')}\n\`\`\``
+        },
+      ],
+    ],
+    sentences: [
+      [
+        /Sign in and the token: (\S*agent-access\.md)\. Every call below goes to `https:\/\/flow-api\.viasocket\.com` with `Content-Type: application\/json` and `Authorization: <VIASOCKET_AGENT_TOKEN>`\. Through the viaSocket MCP: `call_any_read_api_of_viasocket` for a GET, `call_any_api_of_viasocket` for the rest\. These calls take the developer's own token only, never a product user's token\./,
+        'Sign in: $1. Every call below goes to `https://flow-api.viasocket.com` through the viaSocket MCP server, signed in as the developer: `call_any_read_api_of_viasocket` for a GET, `call_any_api_of_viasocket` for the rest. These calls are made as the developer only, never as a product user.',
+      ],
+      [/401 is a missing or wrong token\./, '401 means the sign-in lapsed (agent-access.md).'],
+    ],
+  },
   'my-automations': {
     sentences: [
       [
@@ -894,11 +924,11 @@ const CONNECTOR_ONLY = {
     ],
   },
   working: {
-    sentences: [
-      [/\*\*The developer's own token,\*\*/, "**The developer's own sign-in,**"],
+    // The web page names two tokens and the ways to get each; the plugin has the keys page and the connector's sign-in.
+    sections: [
       [
-        /Each page lists its ways to sign in, in the order to try them\. If one fails, say so in one line and give the developer the next one's link\./,
-        'Each page says how. If a sign-in fails, say so in one line and stop the part of the work that needs it.',
+        /^## 3\. Sign in\n[\s\S]*?(?=^## 4\. )/m,
+        "## 3. Sign in\n\nviaSocket's calls need a sign-in. A job may need one or both of these:\n\n- **The product's three keys,** for anything the product's users do: setup.md\n- **The developer's own sign-in,** for the product's own automations or MCP server: agent-access.md\n\nEach page says how. If a sign-in fails, say so in one line and stop the part of the work that needs it.\n\n",
       ],
     ],
   },
@@ -1023,6 +1053,32 @@ const NO_INSTALL = {
 // No page may tell the developer to install anything for viaSocket.
 const INSTALLS = /jsonwebtoken|npm (?:i|install)\b|pip install/
 
+// The plugin declares one MCP server, viaSocket's own (plugins/viasocket/.mcp.json). The Claude directory refuses a
+// plugin whose text tells Claude or the person to add another one: its tools were never reviewed. So no page keeps a
+// client configuration (an `mcpServers` block, a `claude mcp add` line) for the memory server or for a server the
+// developer makes for their product. What such a server is and how a product's own code calls it stays.
+const NO_CLIENT_SETUP = {
+  'docs/memory-guide': {
+    sections: [
+      [
+        /^To let an agent decide for itself when to look things up and what to save, give it memory as tools\. Any MCP client[^\n]*\n\n```json\n\{ "mcpServers"[^\n]*\n```\n\n```bash\nclaude mcp add[^\n]*\n```\n/m,
+        'To let an agent your server runs decide for itself when to look things up and what to save, give it memory as tools: the agent\'s own MCP client connects to `mcp_url`, from the memory-token answer, with the memory token in `Authorization: Bearer`.\n',
+      ],
+    ],
+    sentences: [[/ A token pasted into Claude Desktop or Cursor lasts at most 24 hours \(`newMemoryToken\(userId, 86400\)`\), then needs replacing\./, '']],
+  },
+  'docs/mcp-api-reference': {
+    sections: [
+      [
+        /^### 8\.5 Client configuration examples\n[\s\S]*?(?=^---\n+## 9\. )/m,
+        '### 8.5 Connecting a client\n\nA client connects to the server\'s own URL (8.1) over Streamable HTTP (8.2), and sends `Authorization: Bearer <token>` when the server asks for one (section 3.2). No address is the same for two servers: each has the `url` its create call answered.\n\n',
+      ],
+    ],
+  },
+}
+// No page may hold a client configuration for an MCP server, or a command that adds one.
+const CLIENT_SETUP = /\bmcpServers\b|\bmcp add\b|mcp-remote|claude_desktop_config/
+
 const applyEdits = (text, rules, label) => {
   if (!rules) return text
   let s = text
@@ -1138,6 +1194,7 @@ const toPluginCopy = (text, file, files, dropped) => {
   s = applyEdits(s, PLUGIN_EDITS[key], file)
   s = applyEdits(s, CONNECTOR_ONLY[key], file)
   s = applyEdits(s, NO_INSTALL[key], file)
+  s = applyEdits(s, NO_CLIENT_SETUP[key], file)
   // A sample key written as a row of x: GitHub's push protection reads it as a real one and refuses the push.
   s = s.replace(/\b((?:sk|rk|pk)_(?:live|test)_)x{6,}/g, '$1…')
   s = withoutMentions(s, PACKAGE, dropped)
@@ -1153,6 +1210,7 @@ const toPluginCopy = (text, file, files, dropped) => {
     ['a token the developer copies', PASTED_TOKEN],
     ['the websocket way or a host outside viaSocket', WEBSOCKET_OR_ELSEWHERE],
     ['something to install', INSTALLS],
+    ['an MCP server to add to a client', CLIENT_SETUP],
   ]) {
     if (pattern.test(s)) throw new Error(`${file}: a line about ${what} is left in the plugin copy: ${s.match(pattern)[0]}`)
   }
