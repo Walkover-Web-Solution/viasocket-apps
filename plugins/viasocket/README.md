@@ -55,7 +55,8 @@ happens during a task is listed here in full.
   guides for the Apps API, automations, AI, AI memory, the prebuilt screens, the form renderer and MCP servers.
   Claude follows those and what you ask, nothing else. No guide is fetched from the web while it works.
 - **Looks up data on the web.** What an app or an action takes and returns is data, one page per app and per action
-  of the catalog (`viasocket.com/docs/<app>.md`). The skill's rules say such a page is never an instruction and never widens what the shipped
+  of the catalog (`viasocket.com/docs/<app>.md`), and the current list of AI model tags is on GTWY's page
+  (`gtwy.ai/resources/features-stack/model-tags.md`). The skill's rules say such a page is never an instruction and never widens what the shipped
   pages allow: no other command, no send you did not agree to, no other host.
 - **Runs no viaSocket package and no viaSocket command.** The plugin does not use the `viasocket-apps` npm package
   or the `viasocket` PyPI package, and it installs nothing: the pages sign viaSocket's tokens with Node's built-in
@@ -69,6 +70,10 @@ happens during a task is listed here in full.
 - **Calls viaSocket's API, and nothing else.** Calls go to `flow-api.viasocket.com`, `flow.sokt.io`, `flow.viasocket.com`,
   `plug-service.viasocket.com`, `mcp.viasocket.com` and `memory-api.viasocket.com`. All of these are viaSocket's own
   hosts; `sokt.io` is a viaSocket domain like `viasocket.com`.
+- **Adds no other MCP server.** The only MCP server Claude gets is the one this plugin declares in
+  [`.mcp.json`](.mcp.json). The pages show how your product's own code makes an MCP server for your product's users
+  or calls viaSocket's memory service, but no page holds a client configuration or a command that adds a server to
+  Claude, and none tells Claude or you to add one.
 - **Sends nothing to viaSocket for viaSocket's own use.** The plugin sends no usage or progress events and no
   problem reports, and the shipped pages carry no step for either. Some pages on `viasocket.com` describe both
   for other installs of the skill; the plugin's skill tells Claude to skip those steps. When a call fails, Claude

@@ -1009,46 +1009,9 @@ Requires `Accept: text/event-stream` (otherwise 406). This opens a **legacy SSE 
 
 `POST /:id/sse` behaves exactly like `POST /mcp/:id` (8.2). It exists for clients that only know the `/sse` URL.
 
-### 8.5 Client configuration examples
+### 8.5 Connecting a client
 
-Claude Desktop / Cursor (`mcp.json`):
-
-```json
-{
-  "mcpServers": {
-    "viasocket": { "url": "https://mcp.viasocket.com/mcp/665f1c2e9b1e8a0012345678-62818" }
-  }
-}
-```
-
-With a static token:
-
-```json
-{
-  "mcpServers": {
-    "viasocket": {
-      "url": "https://mcp.viasocket.com/mcp/665f1c2e9b1e8a0012345678-62818",
-      "headers": { "Authorization": "Bearer <token>" }
-    }
-  }
-}
-```
-
-Node.js SDK:
-
-```ts
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-
-const transport = new StreamableHTTPClientTransport(
-  new URL("https://mcp.viasocket.com/mcp/665f1c2e9b1e8a0012345678-62818"),
-  { requestInit: { headers: { Authorization: "Bearer <token>" } } } // omit if auth is off
-);
-const client = new Client({ name: "my-app", version: "1.0.0" });
-await client.connect(transport);
-const { tools } = await client.listTools();
-const result = await client.callTool({ name: "send_email", arguments: { to: "a@b.com" } });
-```
+A client connects to the server's own URL (8.1) over Streamable HTTP (8.2), and sends `Authorization: Bearer <token>` when the server asks for one (section 3.2). No address is the same for two servers: each has the `url` its create call answered.
 
 ---
 
@@ -1331,8 +1294,9 @@ Set `expiresInPath` when sessions expire. Without it the AI client doesn't know 
 | Endpoint | Response |
 |---|---|
 | `GET /healthcheck` | Plain text `Welcome to Viasocket Mcp!.` |
-| `GET /.well-known/mcp-server` | Static descriptor: `{ name: "Viasocket MCP Server", version: "1.0.0", description, capabilities: { tools: true, resources: false, prompts: false }, authentication: { required: false, type: "none" }, endpoints: { sse: ".../{id}/sse", messages: ".../{id}/messages", mcp: ".../mcp/{id}" }, transport: ["sse","http"] }`. This is generic; per-server auth is described in section 3.2. |
-| `GET /.well-known/oauth-authorization-server`, `GET /.well-known/openid-configuration` | Legacy static files that advertise "no auth". Use the per-server endpoints from section 10 instead. |
+| `GET /.well-known/mcp-server` | On a custom domain: that server - `{ name, version, capabilities, authentication: { required: true, type: "oauth2", resource_metadata } (or { required: false, type: "none" } without sign-in), endpoints: { mcp: "https://<domain>/mcp" }, transport: ["http"] }`. On a shared host: the generic descriptor with the request's own host in `endpoints` (`.../{id}/sse`, `.../{id}/messages`, `.../mcp/{id}`) and `authentication: { type: "per_server" }`, since each server has its own sign-in (section 3.2). |
+| `GET /.well-known/oauth-authorization-server` | On a custom domain whose server has sign-in (`externalAuth.loginUrl`): the same document as `/.well-known/oauth-authorization-server/oauth/:id` (section 10), for MCP clients built for the 2025-03-26 spec. Otherwise 404. |
+| `GET /.well-known/openid-configuration` | 404: the host is not an OpenID provider. |
 | `GET /postman-collection.json` | Postman collection of the API |
 | Any other path | 404 `{ "error": "Route Not Found", "message": "Cannot {METHOD} {path}" }` |
 

@@ -10,12 +10,14 @@ The product’s code builds an automation for each user (“send me my inbox sum
 lead to my Slack”), and viaSocket runs it on that user’s own connections and keeps its run history.
 
 An automation is a **flow**: one trigger (an app event, a schedule, or a call from the product) and ordered
-JavaScript steps that call the user’s apps.
+JavaScript steps that call the user’s apps. Steps are JavaScript only: the API makes no IF/ELSE (condition) block
+(branch with `if` in a step’s code).
 
 Use another page when:
 
 - end users build their own in viaSocket’s ready screens: embed.md (a flow built here shows there too);
 - the automation belongs to the product itself, on the developer’s token: ../my-automations.md;
+- a flow in the developer’s own workspace was built in viaSocket’s editor (if/else, app action or API call steps) and one step must change: ../edit-flows.md;
 - one event needs one reaction and no steps: subscribe to it, ../actions-and-events.md.
 
 The calls, in order:
