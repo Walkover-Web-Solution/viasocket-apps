@@ -86,9 +86,10 @@ export interface ConnectOptions {
   fixedFieldsTitle?: string
   fixedFieldsText?: string
   /**
-   * Limit the connection to `actions`: viaSocket then runs only those with it, and never your own code. Right
-   * after the app's sign-in the user sees the list and may untick some; what they kept comes back as
-   * `allowedActions`. Only the user can widen it, by connecting again. Needs `actions`.
+   * Limit the connection to a list of actions: viaSocket then runs only those with it, and never your own
+   * code. The list is `actions`, or, when you send none, the actions the user picks in the popup. Right after
+   * the app's sign-in the user sees the list and may untick some; what they kept comes back as
+   * `allowedActions`. Only the user can widen it, by connecting again.
    */
   limitToActions?: boolean
   /**
@@ -246,7 +247,7 @@ export async function connect(options: ConnectOptions): Promise<ConnectResult> {
     if (options.actions?.length) scriptOptions.filteredActions = options.actions
     if (options.skipActionSelection) scriptOptions.skipActionSelection = true
     if (options.authId) scriptOptions.authId = options.authId
-    if (options.limitToActions && options.actions?.length) scriptOptions.limitToActions = true
+    if (options.limitToActions) scriptOptions.limitToActions = true
     if (options.fixedFields?.length) {
       scriptOptions.fixedFields = options.fixedFields
       if (options.fixedFieldsTitle) scriptOptions.fixedFieldsTitle = options.fixedFieldsTitle

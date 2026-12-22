@@ -65,9 +65,8 @@ test('limitToActions is passed with the actions, and the actions the user kept c
   const result = await connect({ embedToken: 't', serviceId: 'rowbu58rc', actions: ['row1jrbor', 'row2'], limitToActions: true })
   assert.deepEqual(seen, { filteredActions: ['row1jrbor', 'row2'], limitToActions: true })
   assert.deepEqual(result.allowedActions, ['row1jrbor'])
-  seen = 'not called with options'
   await connect({ embedToken: 't', serviceId: 'rowbu58rc', limitToActions: true })
-  assert.equal(seen, undefined, 'a limit without actions is not sent')
+  assert.deepEqual(seen, { limitToActions: true }, 'without actions, the user picks them in the popup')
 })
 
 test('without options, opens a new connection exactly as before', async () => {
