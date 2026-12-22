@@ -86,6 +86,12 @@ export interface ConnectOptions {
   fixedFieldsTitle?: string
   fixedFieldsText?: string
   /**
+   * Limit the connection to `actions`: viaSocket then runs only those with it, and never your own code. Right
+   * after the app's sign-in the user sees the list and may untick some; what they kept comes back as
+   * `allowedActions`. Only the user can widen it, by connecting again. Needs `actions`.
+   */
+  limitToActions?: boolean
+  /**
    * Called if the connection completes after `connect()` already rejected with `'closed'` — the
    * close was inferred while the user was still on the app's sign-in page. Treat it exactly like
    * a resolved `connect()`.
@@ -107,6 +113,7 @@ interface ConnectScriptOptions {
   fixedFields?: string[]
   fixedFieldsTitle?: string
   fixedFieldsText?: string
+  limitToActions?: boolean
 }
 
 export interface ConnectResult {
@@ -115,6 +122,8 @@ export interface ConnectResult {
   serviceId: string
   /** The full connection record the popup posted back. */
   connection: Record<string, unknown>
+  /** With `limitToActions`: the `action_id`s the user kept. The connection runs these and nothing else. */
+  allowedActions?: string[]
 }
 
 declare global {
@@ -194,7 +203,9 @@ export async function connect(options: ConnectOptions): Promise<ConnectResult> {
     const toResult = (payload: { data?: unknown }): ConnectResult | null => {
       const connection = (payload.data ?? {}) as Record<string, unknown>
       const authId = typeof connection.id === 'string' ? connection.id : ''
-      return authId ? { authId, serviceId, connection } : null
+      if (!authId) return null
+      const allowedActions = Array.isArray(connection.allowed_actions) ? (connection.allowed_actions as string[]) : undefined
+      return allowedActions ? { authId, serviceId, connection, allowedActions } : { authId, serviceId, connection }
     }
 
     function onMessage(event: MessageEvent) {
@@ -235,6 +246,7 @@ export async function connect(options: ConnectOptions): Promise<ConnectResult> {
     if (options.actions?.length) scriptOptions.filteredActions = options.actions
     if (options.skipActionSelection) scriptOptions.skipActionSelection = true
     if (options.authId) scriptOptions.authId = options.authId
+    if (options.limitToActions && options.actions?.length) scriptOptions.limitToActions = true
     if (options.fixedFields?.length) {
       scriptOptions.fixedFields = options.fixedFields
       if (options.fixedFieldsTitle) scriptOptions.fixedFieldsTitle = options.fixedFieldsTitle

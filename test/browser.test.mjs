@@ -56,6 +56,20 @@ test('passes the heading and line for the fixed fields, and only together with f
   assert.equal(seen, undefined, 'a heading without fixedFields is not sent')
 })
 
+test('limitToActions is passed with the actions, and the actions the user kept come back', async () => {
+  let seen
+  window.openViasocketConnection = (token, serviceId, options) => {
+    seen = options
+    queueMicrotask(() => post({ type: 'viasocket_connection_success', serviceId, data: { id: 'auth_limited', allowed_actions: ['row1jrbor'] } }))
+  }
+  const result = await connect({ embedToken: 't', serviceId: 'rowbu58rc', actions: ['row1jrbor', 'row2'], limitToActions: true })
+  assert.deepEqual(seen, { filteredActions: ['row1jrbor', 'row2'], limitToActions: true })
+  assert.deepEqual(result.allowedActions, ['row1jrbor'])
+  seen = 'not called with options'
+  await connect({ embedToken: 't', serviceId: 'rowbu58rc', limitToActions: true })
+  assert.equal(seen, undefined, 'a limit without actions is not sent')
+})
+
 test('without options, opens a new connection exactly as before', async () => {
   let args
   window.openViasocketConnection = (...a) => {
