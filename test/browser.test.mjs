@@ -78,3 +78,20 @@ test('without options, opens a new connection exactly as before', async () => {
   await connect({ embedToken: 't', serviceId: 'rowbu58rc' })
   assert.equal(args.length, 2, 'no third argument when nothing was asked for')
 })
+
+test('loads the connect script under an address with a revision, so an old cached copy is never used', async () => {
+  const { loadConnectScript } = await import('../dist/esm/browser.js')
+  const open = window.openViasocketConnection
+  delete window.openViasocketConnection
+  let src
+  const script = {
+    addEventListener: (type, fn) => type === 'load' && queueMicrotask(fn),
+    set src(value) { src = value },
+    get src() { return src }
+  }
+  globalThis.document = { getElementById: () => null, createElement: () => script, body: { appendChild: () => {} } }
+  await loadConnectScript()
+  assert.match(src, /^https:\/\/flow\.viasocket\.com\/connect\.js\?v=\d{4}-\d{2}-\d{2}$/)
+  window.openViasocketConnection = open
+  globalThis.document = { getElementById: () => null }
+})

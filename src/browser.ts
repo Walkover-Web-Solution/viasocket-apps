@@ -15,7 +15,13 @@
  * viasocket URL built by hand opens a page that does not exist.
  */
 
-const DEFAULT_SCRIPT_URL = 'https://flow.viasocket.com/connect.js'
+/**
+ * The script's address carries a revision. A browser or a CDN can keep a copy of the script for days, and an old
+ * copy silently drops an option it does not know (`limitToActions`, `fixedFields`). Raise the revision in the
+ * release that starts sending the script a new option, so this package never runs with a copy from before it.
+ */
+const CONNECT_SCRIPT_REVISION = '2026-12-22'
+const DEFAULT_SCRIPT_URL = `https://flow.viasocket.com/connect.js?v=${CONNECT_SCRIPT_REVISION}`
 const SCRIPT_ID = 'viasocket-connect-script'
 /** A service id is one bare token of letters and digits: `rowo0bqrhj5g`, never `rowo0bqrhj5g_gmail`. */
 const SERVICE_ID = /^[A-Za-z0-9]+$/
