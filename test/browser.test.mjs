@@ -43,6 +43,19 @@ test('passes fixedFields to the connect script, so the popup asks the user to fi
   assert.equal(result.authId, 'auth_fixed', 'the product still gets a plain authId')
 })
 
+test('passes the heading and line for the fixed fields, and only together with fixedFields', async () => {
+  let seen
+  window.openViasocketConnection = (token, serviceId, options) => {
+    seen = options
+    queueMicrotask(() => post({ type: 'viasocket_connection_success', serviceId, data: { id: 'auth_fixed' } }))
+  }
+  await connect({ embedToken: 't', serviceId: 'rowbu58rc', fixedFields: ['channel'], fixedFieldsTitle: 'Pick a channel', fixedFieldsText: 'We post there.' })
+  assert.deepEqual(seen, { fixedFields: ['channel'], fixedFieldsTitle: 'Pick a channel', fixedFieldsText: 'We post there.' })
+  seen = 'not called with options'
+  await connect({ embedToken: 't', serviceId: 'rowbu58rc', fixedFieldsTitle: 'Pick a channel' })
+  assert.equal(seen, undefined, 'a heading without fixedFields is not sent')
+})
+
 test('without options, opens a new connection exactly as before', async () => {
   let args
   window.openViasocketConnection = (...a) => {

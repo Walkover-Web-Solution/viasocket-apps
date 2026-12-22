@@ -80,6 +80,12 @@ export interface ConnectOptions {
    */
   fixedFields?: string[]
   /**
+   * Your own heading and line above those fields, as plain text (cut at 80 and 240 characters). Left out,
+   * the popup shows its own. The note that only the chosen values are used always stays on the screen.
+   */
+  fixedFieldsTitle?: string
+  fixedFieldsText?: string
+  /**
    * Called if the connection completes after `connect()` already rejected with `'closed'` — the
    * close was inferred while the user was still on the app's sign-in page. Treat it exactly like
    * a resolved `connect()`.
@@ -99,6 +105,8 @@ interface ConnectScriptOptions {
   skipActionSelection?: boolean
   authId?: string
   fixedFields?: string[]
+  fixedFieldsTitle?: string
+  fixedFieldsText?: string
 }
 
 export interface ConnectResult {
@@ -227,7 +235,11 @@ export async function connect(options: ConnectOptions): Promise<ConnectResult> {
     if (options.actions?.length) scriptOptions.filteredActions = options.actions
     if (options.skipActionSelection) scriptOptions.skipActionSelection = true
     if (options.authId) scriptOptions.authId = options.authId
-    if (options.fixedFields?.length) scriptOptions.fixedFields = options.fixedFields
+    if (options.fixedFields?.length) {
+      scriptOptions.fixedFields = options.fixedFields
+      if (options.fixedFieldsTitle) scriptOptions.fixedFieldsTitle = options.fixedFieldsTitle
+      if (options.fixedFieldsText) scriptOptions.fixedFieldsText = options.fixedFieldsText
+    }
     if (Object.keys(scriptOptions).length) open(options.embedToken, serviceId, scriptOptions)
     else open(options.embedToken, serviceId)
   })
