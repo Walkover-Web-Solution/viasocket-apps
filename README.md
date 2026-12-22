@@ -235,6 +235,28 @@ await connect({ embedToken, serviceId: 'rowbu58rc', authId }) // updates it in p
 viaSocket's connect script from `https://flow.viasocket.com/connect.js` and lets it open the popup;
 that script is the only supported way to open it, so never build a viasocket URL for it by hand.
 
+Two options let the user limit what the connection may do. viaSocket enforces the choice on every run, and only
+the user can change it, by connecting again:
+
+```js
+const { authId, allowedActions } = await connect({
+  embedToken,
+  serviceId: 'rowbu58rc',
+  actions: ['<action_id>'],
+  limitToActions: true, // the popup always shows its actions page; the user leaves on what they allow
+  fixedFields: ['<input_key>'] // the user picks this input once in the popup; never send it in inputData
+})
+```
+
+- `limitToActions`: the connection runs only the actions the user leaves on, returned as `allowedActions`.
+- `fixedFields`: input keys (a Slack channel, a spreadsheet) the user picks once, right after the app's sign-in,
+  from their own account. viaSocket uses those values on every run, whatever `inputData` says. An input inside a
+  group takes its path (`group.key`). `fixedFieldsTitle` and `fixedFieldsText` put your own heading and line above
+  the fields, as plain text.
+
+A connection made with either option runs actions only: `custom_code`, events, automations and AI tools answer
+`403` with it. Enable it by the app's slug (`user.enable('slack', authId)`), not its `service_id`.
+
 `connect()` rejects with a `ViaSocketConnectError` whose `code` is `'closed'` (the user seems to
 have given up), `'rejected'` (the app or viaSocket said no), `'invalid'` (`serviceId` is not a
 service id) or `'script'` (the connect script did not load). `'closed'` is best-effort: once the
