@@ -87,9 +87,9 @@ export interface ConnectOptions {
   fixedFieldsText?: string
   /**
    * Limit the connection to a list of actions: viaSocket then runs only those with it, and never your own
-   * code. The list is `actions`, or, when you send none, the actions the user picks in the popup. Right after
-   * the app's sign-in the user sees the list and may untick some; what they kept comes back as
-   * `allowedActions`. Only the user can widen it, by connecting again.
+   * code. The popup always shows its actions page (`skipActionSelection` is ignored), with `actions` or,
+   * when you send none, every action of the app, and the user leaves on the ones they allow. Those come
+   * back as `allowedActions`. Only the user can widen the list, by connecting again.
    */
   limitToActions?: boolean
   /**
