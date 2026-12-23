@@ -6,7 +6,8 @@
  *   const viasocket = new ViaSocket({ orgId, projectId, secret: process.env.VIASOCKET_EMBED_SECRET })
  *   const user = viasocket.user(uniqueIdentifier)
  *
- *   const token = await user.token()                                      // for the connect popup
+ *   const { url } = await user.connectLink('slack', { returnTo })          // send the user here to connect the app
+ *   const token = await user.token()                                      // for the connect popup instead
  *   const { serviceId, actions } = await user.listActions('slack')         // an app by its slug: its keys and versions
  *   const { scriptId } = await user.enable('slack', authId)                // once, for actions
  *   const { options } = await user.listOptions('slack', 'Send_Message', { fieldKey, authId, search })  // fill a dropdown
@@ -53,6 +54,8 @@ export type {
   AiWebhook,
   AppAction,
   AppActions,
+  ConnectLink,
+  ConnectLinkOptions,
   Connection,
   AutomationFlow,
   AutomationRun,

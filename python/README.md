@@ -192,6 +192,10 @@ its key, a version by its number. `user` is the unique identifier the user conne
 ```python
 listing = viasocket.list_actions("user_123", "slack")          # {"app", "service_id", "actions": [{"key", "name", "version", "pauses", ...}]}
 
+# Connect an app: send the user to this link. They sign in on viaSocket's pages and come back to
+# return_to with ?auth_id=<id> (or error=<message>, or status=cancelled). One user, 15 minutes, one use.
+url = viasocket.connect_link("user_123", "slack", return_to="https://myapp.com/connect/done")["url"]
+
 # Once per user and app: the flow that runs its actions on their connection.
 script_id = viasocket.find_enabled("user_123", "slack")
 if not script_id:

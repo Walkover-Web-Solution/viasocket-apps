@@ -147,6 +147,24 @@ def test_list_actions_reads_the_listing_once_with_the_users_token():
     assert listing_calls[0]["headers"]["authorization"] == viasocket.token_for("user_123")
 
 
+def test_connect_link_posts_the_slug_the_return_page_and_only_the_options_given():
+    viasocket, calls = make_client()
+    assert viasocket.connect_link("user_123", "slack", "https://myapp.com/connect/done") == {"ok": True}
+    viasocket.connect_link("user_123", "slack", "https://myapp.com/connect/done", state="settings", actions=["rowact1"], skip_action_selection=True, fixed_fields=["channel"], auth_id="a1")
+    plain, full = (call for call in calls if call["url"].endswith("/embed/connect-link"))
+    assert plain["method"] == "POST" and plain["headers"]["authorization"].startswith("eyJ")
+    assert plain["body"] == {"app": "slack", "return_to": "https://myapp.com/connect/done"}
+    assert full["body"] == {
+        "app": "slack",
+        "return_to": "https://myapp.com/connect/done",
+        "state": "settings",
+        "actions": ["rowact1"],
+        "skip_action_selection": True,
+        "fixed_fields": ["channel"],
+        "auth_id": "a1",
+    }
+
+
 def test_enable_takes_a_slug_or_a_service_id():
     viasocket, calls = make_client()
     assert viasocket.enable("user_123", "slack", "a1")["webhook_url"] == "https://flow.sokt.io/func/scriNEW"

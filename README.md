@@ -156,7 +156,11 @@ const viasocket = new ViaSocket({
 // Everything is done for one of your end users, identified by an id you choose.
 const user = viasocket.user('user_123')
 
-// 1. Your frontend needs a token to open the connect popup, and the app's service_id.
+// 1. Connect an app: send the user to a link. They sign in on viaSocket's pages and come back to
+//    returnTo with ?auth_id=<id> (or error=<message>, or status=cancelled). The link is for this user,
+//    lasts 15 minutes and works once. Check the auth_id in user.listConnections() before saving it.
+const { url } = await user.connectLink('google-sheets', { returnTo: 'https://myapp.com/connect/done' })
+// Or, for a page the user must not leave, the connect popup: your frontend needs a token and the service_id.
 const embedToken = await user.token()
 const serviceId = await user.serviceIdFor('google-sheets')
 
@@ -215,6 +219,9 @@ await user.saveSteps(flowId, [
 ```
 
 ## Browser
+
+The popup is for a page the user must not leave (unsaved work). Otherwise `user.connectLink()` on the server needs
+nothing here.
 
 ```js
 import { connect } from 'viasocket-apps/browser'
@@ -605,6 +612,7 @@ The screens, the callback and the setup are in
 | `viasocket.user(id, { memorySpaces })` | Scope every call below to one end user. `memorySpaces` grants shared AI-memory spaces (`{ 'teams/acme': 'append' }`); omit it for none. |
 | `user.token()` | Signed embed token for that user; hand it to the frontend. |
 | `user.listActions(app, { type })` | The app's actions and triggers by its slug (`'gmail'`): each one's `key`, published `version`, every version, and `pauses` (why a flow waits after a step with it: `intervention`, `delay`, `async`, or `null`; an action that waits belongs in a flow step), plus the app's `serviceId`. What every call below names things by. Cached 10 minutes. |
+| `user.connectLink(app, { returnTo, state, actions, skipActionSelection, limitToActions, fixedFields, fixedFieldsTitle, fixedFieldsText, authId })` | A link this user connects the app by, as `{ url, expiresAt }`: send their browser to it, they sign in on viaSocket's pages and come back to `returnTo` with `?app=<slug>&auth_id=<id>` (your `state` unchanged; `error=<message>` or `status=cancelled` instead). No script, popup or token in the browser. One user, 15 minutes, one use: make a fresh one per click. Find the `auth_id` in `listConnections()` before saving it. |
 | `user.serviceIdFor(app)` | The app's `service_id` by its slug, read from the listing: what the connect popup takes. |
 | `user.enable(app, authId)` | Turn a connection into a `scriptId` for running the app's actions. Once per connection. `app` is the slug (a `service_id` still works, but that flow then takes only version ids). |
 | `user.findEnabled(app)` | The `scriptId` if this app is already enabled, else `null`. Call before `enable`. |

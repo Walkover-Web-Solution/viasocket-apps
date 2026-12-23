@@ -28,6 +28,8 @@ import type {
   AiThread,
   AppAction,
   AppActions,
+  ConnectLink,
+  ConnectLinkOptions,
   Connection,
   BuiltInApp,
   CatalogAction,
@@ -596,6 +598,30 @@ export class UserScope {
    */
   async serviceIdFor(app: string): Promise<string> {
     return (await this.cachedActions(required('app', app))).serviceId
+  }
+
+  /**
+   * A link this user connects an app by, without the popup: send their browser to `url` (a redirect, or a
+   * link on the page), they sign in on viaSocket's pages, and they come back to `returnTo` with the
+   * connection's `auth_id` in the query. Nothing runs in your page: no script, no popup, no token in the
+   * browser, so it works in a webview and from an email too. The link is for this user, lasts 15 minutes
+   * and works once: make a fresh one on every click. Find the `auth_id` in `listConnections()` before you
+   * save it. `app` is the app's slug. An unknown slug is a `ViaSocketError` with status 404.
+   */
+  async connectLink(app: string, options: ConnectLinkOptions): Promise<ConnectLink> {
+    const slug = required('app', app)
+    const returnTo = required('returnTo', options?.returnTo)
+    const body: Record<string, unknown> = { app: slug, return_to: returnTo }
+    if (options.state !== undefined) body.state = options.state
+    if (options.actions?.length) body.actions = options.actions
+    if (options.skipActionSelection !== undefined) body.skip_action_selection = options.skipActionSelection
+    if (options.limitToActions !== undefined) body.limit_to_actions = options.limitToActions
+    if (options.fixedFields?.length) body.fixed_fields = options.fixedFields
+    if (options.fixedFieldsTitle !== undefined) body.fixed_fields_title = options.fixedFieldsTitle
+    if (options.fixedFieldsText !== undefined) body.fixed_fields_text = options.fixedFieldsText
+    if (options.authId !== undefined) body.auth_id = options.authId
+    const { data } = await this.call<{ url: string; expires_at: string }>('POST', '/embed/connect-link', body)
+    return { url: data.url, expiresAt: data.expires_at }
   }
 
   private cachedActions(slug: string): Promise<AppActions> {

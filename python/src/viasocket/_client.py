@@ -242,6 +242,41 @@ class ViaSocket:
             raise ViaSocketError(f'No viaSocket app has the slug "{app}"')
         return service_id
 
+    def connect_link(
+        self,
+        unique_identifier: str,
+        app: str,
+        return_to: str,
+        state: Optional[str] = None,
+        actions: Optional[List[str]] = None,
+        skip_action_selection: Optional[bool] = None,
+        limit_to_actions: Optional[bool] = None,
+        fixed_fields: Optional[List[str]] = None,
+        fixed_fields_title: Optional[str] = None,
+        fixed_fields_text: Optional[str] = None,
+        auth_id: Optional[str] = None,
+    ) -> dict:
+        """
+        A link the user connects the app by, without the popup: `{ url, expires_at }`. Send their browser
+        to `url`; they sign in on viaSocket's pages and come back to `return_to` with `?app=<slug>&auth_id=<id>`
+        (`state` unchanged; `error=<message>` or `status=cancelled` instead). One user, 15 minutes, one use:
+        make a fresh one per click. `app` is a slug. Check the auth_id against the user's connections before saving it.
+        """
+        body: Dict[str, Any] = {"app": _required("app", app), "return_to": _required("return_to", return_to)}
+        for key, value in (
+            ("state", state),
+            ("actions", actions or None),
+            ("skip_action_selection", skip_action_selection),
+            ("limit_to_actions", limit_to_actions),
+            ("fixed_fields", fixed_fields or None),
+            ("fixed_fields_title", fixed_fields_title),
+            ("fixed_fields_text", fixed_fields_text),
+            ("auth_id", auth_id),
+        ):
+            if value is not None:
+                body[key] = value
+        return self._request("POST", f"{self.api_base_url}/embed/connect-link", body, token=self.token_for(unique_identifier)) or {}
+
     def enable(self, unique_identifier: str, app: str, auth_id: str) -> dict:
         """
         Enables the app for the user on this connection, so its actions run on `webhook_url`:
