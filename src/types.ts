@@ -670,8 +670,11 @@ export interface ConnectLinkOptions {
    * Your own https page the browser is sent back to when the attempt ends (`http://localhost` while you
    * build). It arrives with `?app=<slug>` and your `state`, plus `auth_id=<id>` on success, `error=<message>`
    * when the app refused, or `status=cancelled` when the user clicked Cancel.
+   *
+   * Leave it out when you have no page to come back to (a chat bot, a command line): the user then ends on
+   * viaSocket's own "connected" page, and you find the new connection in `user.listConnections()`.
    */
-  returnTo: string
+  returnTo?: string
   /** Up to 500 characters of your own; comes back unchanged on the return page. */
   state?: string
   /** The `action_id`s and `trigger_id`s this product uses: the sign-in asks only for their scopes. */

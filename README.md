@@ -136,11 +136,13 @@ To try the [agent tools](#agent-tools) before your product has a connect button:
 npx viasocket-apps connect slack --user me
 ```
 
-It reads the three values `setup` wrote, serves a one-button page on `127.0.0.1` that opens viaSocket's
-consent popup for that app (by its slug: `slack`, `gmail`, `google-sheets`), then enables the app for
-that user, reusing it if it is already enabled. `--user` is the end user it is for (default `me`), the
-same id your agent tools take; `--no-open` prints the page's URL instead of opening it. If the browser
-blocks the popup, allow popups for the page and click again.
+It reads the three values `setup` wrote and prints a viaSocket connect link for that app (by its slug:
+`slack`, `gmail`, `google-sheets`). Open the link and sign in; viaSocket's page says when the app is
+connected. The command sees the new connection and enables the app for that user, reusing it if it is
+already enabled. The link opens in any browser, so this works in a remote shell or a cloud sandbox:
+`--no-open` only prints the link. It works once, for 15 minutes. `--user` is the end user it is for
+(default `me`), the same id your agent tools take. The command waits five minutes (`--timeout <seconds>`)
+and hears of a success only: if the page shows an error, or you cancel, run it again for a new link.
 
 ## Server
 
@@ -342,8 +344,8 @@ No frontend needed: you are the end user, and the terminal connects your own Sla
 2. **Get your keys:** in your project folder, run `npx viasocket-apps setup`. It opens the browser — sign in,
    pick the workspace, click **Allow** — and writes `VIASOCKET_ORG_ID`, `VIASOCKET_PROJECT_ID` and
    `VIASOCKET_EMBED_SECRET` to `.env`.
-3. **Connect an app for yourself:** `npx viasocket-apps connect slack --user me`. It opens a page with one
-   button; sign in to Slack in the window it opens, and the command enables it.
+3. **Connect an app for yourself:** `npx viasocket-apps connect slack --user me`. It opens viaSocket's
+   sign-in page for Slack (and prints its link); sign in, and the command enables it.
 4. **Run an agent** with `user: 'me'` and `apps: ['slack']`, as below. Ask it to post in a channel.
 
 In your product, step 3 is the [connect popup](#browser) your users click, and `user` is each user's own id.
@@ -612,7 +614,7 @@ The screens, the callback and the setup are in
 | `viasocket.user(id, { memorySpaces })` | Scope every call below to one end user. `memorySpaces` grants shared AI-memory spaces (`{ 'teams/acme': 'append' }`); omit it for none. |
 | `user.token()` | Signed embed token for that user; hand it to the frontend. |
 | `user.listActions(app, { type })` | The app's actions and triggers by its slug (`'gmail'`): each one's `key`, published `version`, every version, and `pauses` (why a flow waits after a step with it: `intervention`, `delay`, `async`, or `null`; an action that waits belongs in a flow step), plus the app's `serviceId`. What every call below names things by. Cached 10 minutes. |
-| `user.connectLink(app, { returnTo, state, actions, skipActionSelection, limitToActions, fixedFields, fixedFieldsTitle, fixedFieldsText, authId })` | A link this user connects the app by, as `{ url, expiresAt }`: send their browser to it, they sign in on viaSocket's pages and come back to `returnTo` with `?app=<slug>&auth_id=<id>` (your `state` unchanged; `error=<message>` or `status=cancelled` instead). No script, popup or token in the browser. One user, 15 minutes, one use: make a fresh one per click. Find the `auth_id` in `listConnections()` before saving it. |
+| `user.connectLink(app, { returnTo, state, actions, skipActionSelection, limitToActions, fixedFields, fixedFieldsTitle, fixedFieldsText, authId })` | A link this user connects the app by, as `{ url, expiresAt }`: send their browser to it, they sign in on viaSocket's pages and come back to `returnTo` with `?app=<slug>&auth_id=<id>` (your `state` unchanged; `error=<message>` or `status=cancelled` instead). No script, popup or token in the browser. One user, 15 minutes, one use: make a fresh one per click. Find the `auth_id` in `listConnections()` before saving it. Without `returnTo` (a chat bot, a command line: no page to come back to) the user ends on viaSocket's own "connected" page, and the new connection is in `listConnections()`. |
 | `user.serviceIdFor(app)` | The app's `service_id` by its slug, read from the listing: what the connect popup takes. |
 | `user.enable(app, authId)` | Turn a connection into a `scriptId` for running the app's actions. Once per connection. `app` is the slug (a `service_id` still works, but that flow then takes only version ids). |
 | `user.findEnabled(app)` | The `scriptId` if this app is already enabled, else `null`. Call before `enable`. |

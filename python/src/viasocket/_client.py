@@ -246,7 +246,7 @@ class ViaSocket:
         self,
         unique_identifier: str,
         app: str,
-        return_to: str,
+        return_to: Optional[str] = None,
         state: Optional[str] = None,
         actions: Optional[List[str]] = None,
         skip_action_selection: Optional[bool] = None,
@@ -261,8 +261,12 @@ class ViaSocket:
         to `url`; they sign in on viaSocket's pages and come back to `return_to` with `?app=<slug>&auth_id=<id>`
         (`state` unchanged; `error=<message>` or `status=cancelled` instead). One user, 15 minutes, one use:
         make a fresh one per click. `app` is a slug. Check the auth_id against the user's connections before saving it.
+        Without `return_to` (a chat bot, a command line: no page to come back to) the user ends on viaSocket's own
+        "connected" page, and the new connection is in `list_connections`.
         """
-        body: Dict[str, Any] = {"app": _required("app", app), "return_to": _required("return_to", return_to)}
+        body: Dict[str, Any] = {"app": _required("app", app)}
+        if return_to is not None:
+            body["return_to"] = _required("return_to", return_to)
         for key, value in (
             ("state", state),
             ("actions", actions or None),

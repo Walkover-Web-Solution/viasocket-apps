@@ -165,6 +165,13 @@ def test_connect_link_posts_the_slug_the_return_page_and_only_the_options_given(
     }
 
 
+def test_connect_link_without_a_return_page_sends_the_slug_alone():
+    viasocket, calls = make_client()
+    viasocket.connect_link("user_123", "slack")
+    (call,) = (call for call in calls if call["url"].endswith("/embed/connect-link"))
+    assert call["body"] == {"app": "slack"}
+
+
 def test_enable_takes_a_slug_or_a_service_id():
     viasocket, calls = make_client()
     assert viasocket.enable("user_123", "slack", "a1")["webhook_url"] == "https://flow.sokt.io/func/scriNEW"

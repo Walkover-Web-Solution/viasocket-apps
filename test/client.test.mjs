@@ -792,8 +792,18 @@ test('connectLink posts the slug, the return page and the options by their API n
     auth_id: 'auth8f3a9c2d'
   })
 
-  await assert.rejects(() => user.connectLink('slack', {}), /returnTo is required/)
+  await assert.rejects(() => user.connectLink('slack', { returnTo: '' }), /returnTo is required/)
   await assert.rejects(() => user.connectLink('', { returnTo: 'https://myapp.com/x' }), /app is required/)
+})
+
+test('connectLink without a return page sends the slug alone: viaSocket ends on its own page', async () => {
+  const reply = { url: 'https://embedfrontend.viasocket.com/embed?connectLink=c0de', expires_at: '2026-12-23T10:15:00.000Z' }
+  const { user, calls } = client([{ status: 201, body: { success: true, data: reply } }, { status: 201, body: { success: true, data: reply } }])
+
+  assert.equal((await user.connectLink('slack')).url, reply.url)
+  assert.deepEqual(JSON.parse(calls[0].body), { app: 'slack' })
+  await user.connectLink('slack', { actions: ['rowact1'] })
+  assert.deepEqual(JSON.parse(calls[1].body), { app: 'slack', actions: ['rowact1'] })
 })
 
 test('enable by slug posts to the services route and keeps the slug; by service id it keeps the old route', async () => {

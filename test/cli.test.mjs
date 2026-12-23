@@ -754,10 +754,11 @@ test('mcp moves an ids-only viasocket.mcp.json of the earlier layout, keeps the 
 })
 
 // `npx viasocket-apps connect <app>` without a browser. A fake plays the embed API (the app's listing by
-// slug, the user's flows, enable); the test plays the page: it loads it and posts the authId the popup
-// would have sent back.
-async function fakeEmbed({ flows = [], refuseKeys = false } = {}) {
-  const seen = { enabled: [], tokens: [] }
+// slug, the connect link, the user's connections, the user's flows, enable); the test plays the person: it
+// waits for the link the command prints, then makes the sign-in land in the connections list.
+async function fakeEmbed({ flows = [], connections = [], refuseKeys = false, oldBackend = false } = {}) {
+  const seen = { enabled: [], tokens: [], links: [] }
+  const state = { connections: [...connections] }
   let origin = ''
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, origin)
@@ -765,6 +766,8 @@ async function fakeEmbed({ flows = [], refuseKeys = false } = {}) {
       res.writeHead(status, { 'content-type': 'application/json' })
       res.end(JSON.stringify(body))
     }
+    let text = ''
+    for await (const chunk of req) text += chunk
     seen.tokens.push(req.headers.authorization)
     // A wrong secret or project: the API refuses the embed token itself, whatever the route.
     if (refuseKeys) return json(401, { message: 'unauthorized user ' })
@@ -773,6 +776,14 @@ async function fakeEmbed({ flows = [], refuseKeys = false } = {}) {
       if (listing[1] !== 'slack') return json(404, { success: false, message: `Unknown service '${listing[1]}'.` })
       return json(200, { success: true, data: { service: 'slack', service_id: 'rowbu58rc', actions: [] } })
     }
+    if (url.pathname === '/embed/connect-link' && req.method === 'POST') {
+      const body = JSON.parse(text)
+      seen.links.push(body)
+      // A backend from before the return page became optional.
+      if (oldBackend && !body.return_to) return json(400, { success: false, message: '"return_to" is required' })
+      return json(201, { success: true, data: { url: 'https://embedfrontend.viasocket.com/embed?connectLink=c0de', expires_at: '2026-12-23T10:15:00.000Z' } })
+    }
+    if (url.pathname === '/embed/authentications') return json(200, { success: true, data: state.connections })
     if (url.pathname === '/projects/proj1/integrations') return json(200, { success: true, data: { flows } })
     const enable = url.pathname.match(/^\/embed\/services\/([^/]+)\/enable\/([^/]+)$/)
     if (enable && req.method === 'POST') {
@@ -782,45 +793,43 @@ async function fakeEmbed({ flows = [], refuseKeys = false } = {}) {
     json(404, { success: false, message: 'not found' })
   })
   origin = `http://127.0.0.1:${await listen(server)}`
-  return { server, origin, seen }
+  return { server, origin, seen, state }
 }
 
 function runConnect(args, fake, envFile) {
-  const env = { ...process.env, VIASOCKET_API_URL: fake.origin }
+  const env = { ...process.env, VIASOCKET_API_URL: fake.origin, VIASOCKET_CONNECT_POLL_MS: '40' }
   const child = spawn(process.execPath, [bin, 'connect', ...args, '--no-open', '--env', envFile], { env, stdio: ['ignore', 'pipe', 'pipe'] })
   const output = { text: '' }
   child.stdout.on('data', (chunk) => (output.text += chunk))
   child.stderr.on('data', (chunk) => (output.text += chunk))
   const exited = new Promise((resolve) => child.on('exit', resolve))
-  /** Plays the page: loads it, then posts what the popup sent back. */
-  const browser = async (result) => {
+  /** Plays the person: waits for the printed link, then the sign-in lands as `change` does to the connections. */
+  const signIn = async (change) => {
     const started = Date.now()
-    while (!/open (http:\/\/127\.0\.0\.1:\d+\/)/.test(output.text)) {
-      assert.ok(Date.now() - started < 10000, `the command did not print its page:\n${output.text}`)
+    while (!/open (https:\/\/\S+connectLink=\S+) and sign in/.test(output.text)) {
+      assert.ok(Date.now() - started < 10000, `the command did not print its link:\n${output.text}`)
       await new Promise((resolve) => setTimeout(resolve, 50))
     }
-    const pageUrl = output.text.match(/open (http:\/\/127\.0\.0\.1:\d+\/)/)[1]
-    const html = await (await fetch(pageUrl)).text()
-    const nonce = html.match(/\/done\?nonce=([0-9a-f]+)/)[1]
-    const forged = await fetch(`${pageUrl}done?nonce=wrong`, { method: 'POST', body: JSON.stringify(result) })
-    assert.equal(forged.status, 404, 'a post without the page nonce is ignored')
-    await fetch(`${pageUrl}done?nonce=${nonce}`, { method: 'POST', body: JSON.stringify(result) })
-    return html
+    change(fake.state.connections)
+    return output.text.match(/open (https:\/\/\S+connectLink=\S+) and sign in/)[1]
   }
-  return { exited, output, browser }
+  return { exited, output, signIn }
 }
 
 const embedEnv = 'VIASOCKET_ORG_ID=4160\nVIASOCKET_PROJECT_ID=proj1\nVIASOCKET_EMBED_SECRET=s3cret\n'
+const connection = (id, more = {}) => ({ id, service_id: 'rowbu58rc', service_name: 'Slack', updated_at: '2026-12-01T00:00:00.000Z', ...more })
 
-test('connect opens the popup page for the app and enables the connection for that user', async (t) => {
-  const fake = await fakeEmbed()
+test('connect prints a connect link with no return page and enables the connection that lands for that user', async (t) => {
+  // Another app's connection, and an older one of this app, are there already: neither is the sign-in.
+  const fake = await fakeEmbed({ connections: [connection('auth0_rowbu58rc'), connection('authX_other', { service_id: 'rowother' })] })
   t.after(() => fake.server.close())
-  const { exited, output, browser } = runConnect(['slack', '--user', 'user_9'], fake, tempEnv(embedEnv))
-  const html = await browser({ authId: 'auth1_rowbu58rc' })
+  const { exited, output, signIn } = runConnect(['slack', '--user', 'user_9'], fake, tempEnv(embedEnv))
+  const link = await signIn((connections) => connections.push(connection('auth1_rowbu58rc')))
   assert.equal(await exited, 0, output.text)
-  assert.match(html, /flow\.viasocket\.com\/connect\.js/)
-  assert.match(html, /openViasocketConnection\(".+", "rowbu58rc"\)/)
+  assert.equal(link, 'https://embedfrontend.viasocket.com/embed?connectLink=c0de')
+  assert.deepEqual(fake.seen.links, [{ app: 'slack' }], 'no return page: viaSocket ends on its own')
   assert.deepEqual(fake.seen.enabled, [{ app: 'slack', authId: 'auth1_rowbu58rc' }])
+  assert.doesNotMatch(output.text, /127\.0\.0\.1/, 'nothing is served on this machine')
   // The calls carry the embed token signed for that user, exactly as the package signs it.
   const { signEmbedToken } = await import('../dist/esm/index.js')
   const expected = await signEmbedToken({ orgId: '4160', projectId: 'proj1', uniqueIdentifier: 'user_9', secret: 's3cret' })
@@ -828,23 +837,31 @@ test('connect opens the popup page for the app and enables the connection for th
   assert.match(output.text, /slack is connected for user "user_9" and enabled/)
 })
 
+test('connect takes a sign-in to an account that was already connected: the same auth_id, signed in to again', async (t) => {
+  const fake = await fakeEmbed({ connections: [connection('auth0_rowbu58rc')] })
+  t.after(() => fake.server.close())
+  const { exited, output, signIn } = runConnect(['slack'], fake, tempEnv(embedEnv))
+  await signIn((connections) => (connections[0].updated_at = '2026-12-23T09:00:00.000Z'))
+  assert.equal(await exited, 0, output.text)
+  assert.deepEqual(fake.seen.enabled, [{ app: 'slack', authId: 'auth0_rowbu58rc' }])
+})
+
 test('connect reuses an app the user already enabled instead of enabling it twice', async (t) => {
   const fake = await fakeEmbed({ flows: [{ id: 'scriOLD', status: 'paused', service_id: 'rowbu58rc', auth_id: 'a0' }] })
   t.after(() => fake.server.close())
-  const { exited, output, browser } = runConnect(['slack'], fake, tempEnv(embedEnv))
-  await browser({ authId: 'auth2_rowbu58rc' })
+  const { exited, output, signIn } = runConnect(['slack'], fake, tempEnv(embedEnv))
+  await signIn((connections) => connections.push(connection('auth2_rowbu58rc')))
   assert.equal(await exited, 0, output.text)
   assert.deepEqual(fake.seen.enabled, [])
   assert.match(output.text, /connected for user "me" \(it was already enabled\)/)
 })
 
-test('connect reports a refusal from the popup, and refuses an unknown slug or a missing setup', async (t) => {
+test('connect gives up when no sign-in lands, and refuses an unknown slug, a missing setup or an older backend', async (t) => {
   const fake = await fakeEmbed()
   t.after(() => fake.server.close())
-  const refused = runConnect(['slack'], fake, tempEnv(embedEnv))
-  await refused.browser({ error: 'access_denied' })
-  assert.equal(await refused.exited, 1)
-  assert.match(refused.output.text, /slack was not connected: access_denied/)
+  const idle = runConnect(['slack', '--timeout', '1'], fake, tempEnv(embedEnv))
+  assert.equal(await idle.exited, 1)
+  assert.match(idle.output.text, /No sign-in arrived in 1s\. If the page showed an error or you cancelled, run the command again/)
 
   const unknown = runConnect(['slak'], fake, tempEnv(embedEnv))
   assert.equal(await unknown.exited, 1)
@@ -853,7 +870,13 @@ test('connect reports a refusal from the popup, and refuses an unknown slug or a
   const noSetup = runConnect(['slack'], fake, tempEnv('OTHER=1\n'))
   assert.equal(await noSetup.exited, 1)
   assert.match(noSetup.output.text, /Run `npx viasocket-apps setup` first/)
-  assert.deepEqual(fake.seen.enabled, [])
+
+  const old = await fakeEmbed({ oldBackend: true })
+  t.after(() => old.server.close())
+  const refused = runConnect(['slack'], old, tempEnv(embedEnv))
+  assert.equal(await refused.exited, 1)
+  assert.match(refused.output.text, /viaSocket refused POST \/embed\/connect-link: "return_to" is required/)
+  assert.deepEqual([...fake.seen.enabled, ...old.seen.enabled], [])
 })
 
 test('connect says the keys were refused, never that a real slug is unknown, when the API answers 401', async (t) => {

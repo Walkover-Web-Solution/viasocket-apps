@@ -31,9 +31,9 @@
  * updates instead of duplicating, and tests the URL with tools/list. It mints VIASOCKET_MCP_TOKEN
  * from the agent token (signing in first when .env has none) and keeps it in .env.
  *
- * `connect <app>` connects one app for one end user without a frontend: it serves a one-button page on
- * 127.0.0.1 that opens viaSocket's consent popup through the connect script, then enables the app, so
- * the agent tools run on it at once. It needs what `setup` writes.
+ * `connect <app>` connects one app for one end user without a frontend: it prints a viaSocket connect link (one
+ * use, 15 minutes) that opens in any browser, on this machine or another, waits until that user's connections show
+ * the sign-in, then enables the app, so the agent tools run on it at once. It needs what `setup` writes.
  *
  * `oauth-app <app>` is for a product that has its own OAuth app with a provider: it saves that app's client ID and
  * client secret for the product's embed project, so the product's users sign in to <app> through it instead of
@@ -87,7 +87,7 @@ function usage(code) {
       '                    writes VIASOCKET_PROJECT_ID and VIASOCKET_EMBED_SECRET too',
       "  mcp               create or update the product's MCP server from viasocket.mcp.json, then test it",
       '  connect <app>     connect one app (slack, gmail, google-sheets) for one end user and enable it, from a',
-      '                    page this command opens; needs what setup writes. Try the agent tools without a frontend',
+      '                    link this command prints (it opens in any browser); needs what setup writes',
       "  oauth-app <app>   use the product's own OAuth app for <app>: saves its client ID and secret, read from the env",
       '                    file by the names --id-env and --secret-env give; without them, shows the redirect URL to',
       '                    register and what is saved; needs what setup writes',
@@ -1056,8 +1056,8 @@ async function mcpCommand(options, envFile) {
 
 // ---- connect: one app for one end user, from the terminal --------------------------------------------
 
-/** viaSocket's connect script: the only supported way to open the consent popup. */
-const CONNECT_SCRIPT = process.env.VIASOCKET_CONNECT_SCRIPT || 'https://flow.viasocket.com/connect.js'
+/** How often the command looks for the new connection while the user signs in. */
+const CONNECT_POLL_MS = Number(process.env.VIASOCKET_CONNECT_POLL_MS) || 3000
 
 const base64Url = (buffer) => Buffer.from(buffer).toString('base64url')
 
@@ -1104,80 +1104,39 @@ async function serviceIdFor(token, slug) {
 }
 
 /**
- * The page the browser opens: one button, because a popup needs a click. It loads the connect
- * script, opens the app's consent screen and posts the result back to this command.
+ * This user's connections of one app: auth_id → when it was last signed in to (`updated_at`). A sign-in that lands
+ * shows as a new auth_id, or, for an account that was already connected, as the same one with a later time.
  */
-const connectPage = ({ app, token, serviceId, nonce }) => `<!doctype html><meta charset="utf-8"><title>Connect ${app}</title>
-<body style="font:16px system-ui;margin:3em auto;max-width:34em;text-align:center">
-<h1>Connect ${app}</h1><p id="note">Click the button and sign in to ${app} in the window that opens.</p>
-<button id="go" style="font:inherit;padding:.6em 1.4em" disabled>Loading…</button>
-<script src="${CONNECT_SCRIPT}"></script>
-<script>
-const note = document.getElementById('note'), go = document.getElementById('go')
-const report = (body) => fetch('/done?nonce=${nonce}', { method: 'POST', body: JSON.stringify(body) })
-if (typeof window.openViasocketConnection !== 'function') note.textContent = 'The viaSocket connect script did not load. Check your connection and run the command again.'
-else { go.disabled = false; go.textContent = 'Connect ${app}' }
-window.addEventListener('message', (event) => {
-  const data = event.data || {}
-  if (data.serviceId && data.serviceId !== ${JSON.stringify(serviceId)}) return
-  if (data.type === 'viasocket_connection_success' && data.data && data.data.id) {
-    report({ authId: data.data.id }); note.textContent = 'Connected. You can close this tab and go back to your terminal.'; go.remove()
-  } else if (data.type === 'viasocket_connection_error') {
-    const message = (data.error && data.error.message) || 'the app rejected the connection'
-    // A blocked popup is the browser's doing, not a refusal: let the user allow it and click again.
-    if (/popup/i.test(message) && /block/i.test(message)) { note.textContent = 'Your browser blocked the window. Allow popups for this page, then click the button again.'; return }
-    report({ error: message.replace(/\\.+$/, '') }); note.textContent = 'The connection failed. See your terminal.'
-  } else if (data.type === 'viasocket_connection_closed') {
-    note.textContent = 'The window seems closed. If you finished signing in, wait a moment; otherwise click the button again.'
+async function connectionsOf(token, serviceId) {
+  const list = await embedApi(token, 'GET', '/embed/authentications')
+  const byId = new Map()
+  for (const entry of Array.isArray(list) ? list : []) {
+    if (entry?.service_id === serviceId && entry.id) byId.set(String(entry.id), String(entry.updated_at ?? ''))
   }
-})
-go.onclick = () => window.openViasocketConnection(${JSON.stringify(token)}, ${JSON.stringify(serviceId)})
-</script></body>`
-
-/** Serves the page on 127.0.0.1 and resolves with { authId } or { error }, or null on timeout. */
-function waitForConnection({ app, token, serviceId, timeout, onReady }) {
-  const nonce = randomBytes(16).toString('hex')
-  return new Promise((resolveResult) => {
-    const server = createServer((request, response) => {
-      const url = new URL(request.url, 'http://127.0.0.1')
-      if (request.method === 'GET' && url.pathname === '/') {
-        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
-        response.end(connectPage({ app, token, serviceId, nonce }))
-        return
-      }
-      if (request.method === 'POST' && url.pathname === '/done' && url.searchParams.get('nonce') === nonce) {
-        let body = ''
-        request.on('data', (chunk) => (body += chunk))
-        request.on('end', () => {
-          response.writeHead(204).end()
-          let result = null
-          try {
-            result = JSON.parse(body)
-          } catch {
-            /* ignored below */
-          }
-          if (result?.authId || result?.error) {
-            server.close()
-            resolveResult(result)
-          }
-        })
-        return
-      }
-      response.writeHead(404, { 'Content-Type': 'text/plain' })
-      response.end('viasocket connect is waiting for the browser.\n')
-    })
-    server.listen(0, '127.0.0.1', () => onReady(`http://127.0.0.1:${server.address().port}/`))
-    setTimeout(() => {
-      server.close()
-      resolveResult(null)
-    }, timeout * 1000).unref()
-  })
+  return byId
 }
 
 /**
- * `connect <app>`: connects one app for one end user (`--user`, default "me") without a frontend —
- * the consent popup opens from a page this command serves — then enables it, so the agent tools
- * (`viasocket-apps/langchain`, `/ai-sdk`, the Python package) run on it right away.
+ * Waits for the sign-in to land: resolves with the auth_id that is new or newly signed in to since `before`, or
+ * null on timeout. A read that fails is tried again on the next round.
+ */
+async function waitForConnection({ token, serviceId, before, timeout }) {
+  const deadline = Date.now() + timeout * 1000
+  while (Date.now() < deadline) {
+    await new Promise((resolveWait) => setTimeout(resolveWait, CONNECT_POLL_MS))
+    const now = await connectionsOf(token, serviceId).catch(() => null)
+    if (!now) continue
+    for (const [authId, updatedAt] of now) if (before.get(authId) !== updatedAt) return authId
+  }
+  return null
+}
+
+/**
+ * `connect <app>`: connects one app for one end user (`--user`, default "me") without a frontend. It makes a
+ * connect link with no return page (viaSocket ends on its own "connected" page), prints it, and watches that
+ * user's connections for the sign-in; then it enables the app, so the agent tools (`viasocket-apps/langchain`,
+ * `/ai-sdk`, the Python package) run on it right away. The link opens in any browser, so this works in a remote
+ * shell or a cloud sandbox too. The command hears of a success only: a refusal or a cancel is shown on the page.
  */
 async function connectCommand(options, envFile) {
   const [orgId, projectId, secret] = [ORG_ENV, PROJECT_ENV, SECRET_ENV].map((key) => getEnv(envFile, key) || process.env[key] || '')
@@ -1203,23 +1162,25 @@ async function connectCommand(options, envFile) {
     return
   }
 
-  const result = await waitForConnection({
-    app: options.app,
-    token,
-    serviceId,
-    timeout: options.timeout,
-    onReady: (url) => {
-      console.log(`Connect ${options.app} for user "${options.user}": open ${url} and click the button.`)
-      if (options.open) openBrowser(url)
-    }
-  })
-  if (!result) {
-    console.error(`Nothing arrived in ${options.timeout}s. Run the command again.`)
+  // What is connected now, so the sign-in this link leads to is told apart from an older one.
+  let before, link
+  try {
+    before = await connectionsOf(token, serviceId)
+    link = await embedApi(token, 'POST', '/embed/connect-link', JSON.stringify({ app: options.app }))
+  } catch (error) {
+    console.error(error.message)
     process.exitCode = 1
     return
   }
-  if (result.error) {
-    console.error(`${options.app} was not connected: ${result.error}.`)
+  console.log(`Connect ${options.app} for user "${options.user}": open ${link.url} and sign in.`)
+  console.log(`The link works once, for 15 minutes. Waiting ${options.timeout}s for the sign-in.`)
+  if (options.open) openBrowser(link.url)
+
+  const authId = await waitForConnection({ token, serviceId, before, timeout: options.timeout })
+  if (!authId) {
+    console.error(
+      `No sign-in arrived in ${options.timeout}s. If the page showed an error or you cancelled, run the command again for a new link.`
+    )
     process.exitCode = 1
     return
   }
@@ -1227,7 +1188,7 @@ async function connectCommand(options, envFile) {
   // Enable once, so actions can run; an app this user already enabled is reused, never enabled twice.
   const flows = (await embedApi(token, 'GET', `/projects/${projectId}/integrations`))?.flows ?? []
   const existing = flows.find((flow) => flow.service_id === serviceId && (flow.status === 'active' || flow.status === 'paused'))
-  if (!existing) await embedApi(token, 'POST', `/embed/services/${encodeURIComponent(options.app)}/enable/${result.authId}`, '')
+  if (!existing) await embedApi(token, 'POST', `/embed/services/${encodeURIComponent(options.app)}/enable/${authId}`, '')
   console.log(`${options.app} is connected for user "${options.user}"${existing ? ' (it was already enabled)' : ' and enabled'}.`)
   console.log(
     `Your agent's tools for it work now, for example: viasocketTools(viasocket, { user: '${options.user}', apps: ['${options.app}'] })`

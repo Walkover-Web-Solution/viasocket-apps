@@ -607,11 +607,14 @@ export class UserScope {
    * browser, so it works in a webview and from an email too. The link is for this user, lasts 15 minutes
    * and works once: make a fresh one on every click. Find the `auth_id` in `listConnections()` before you
    * save it. `app` is the app's slug. An unknown slug is a `ViaSocketError` with status 404.
+   *
+   * Without `returnTo` (a chat bot, a command line: no page to come back to) the user ends on viaSocket's own
+   * "connected" page, and the new connection is in `listConnections()`.
    */
-  async connectLink(app: string, options: ConnectLinkOptions): Promise<ConnectLink> {
+  async connectLink(app: string, options: ConnectLinkOptions = {}): Promise<ConnectLink> {
     const slug = required('app', app)
-    const returnTo = required('returnTo', options?.returnTo)
-    const body: Record<string, unknown> = { app: slug, return_to: returnTo }
+    const body: Record<string, unknown> = { app: slug }
+    if (options.returnTo !== undefined) body.return_to = required('returnTo', options.returnTo)
     if (options.state !== undefined) body.state = options.state
     if (options.actions?.length) body.actions = options.actions
     if (options.skipActionSelection !== undefined) body.skip_action_selection = options.skipActionSelection
