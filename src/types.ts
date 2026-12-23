@@ -663,3 +663,34 @@ export interface Connection {
   isExpired: boolean
   [key: string]: unknown
 }
+
+/** What `user.connectLink(app, options)` takes: where the user comes back, and the connect popup's options by their names. */
+export interface ConnectLinkOptions {
+  /**
+   * Your own https page the browser is sent back to when the attempt ends (`http://localhost` while you
+   * build). It arrives with `?app=<slug>` and your `state`, plus `auth_id=<id>` on success, `error=<message>`
+   * when the app refused, or `status=cancelled` when the user clicked Cancel.
+   */
+  returnTo: string
+  /** Up to 500 characters of your own; comes back unchanged on the return page. */
+  state?: string
+  /** The `action_id`s and `trigger_id`s this product uses: the sign-in asks only for their scopes. */
+  actions?: string[]
+  /** With `actions`: skip the action list and open the app's sign-in directly. */
+  skipActionSelection?: boolean
+  /** Limit the connection to a list of actions, as `connect({ limitToActions })` does. */
+  limitToActions?: boolean
+  /** Input keys the user fixes once, right after the sign-in, as `connect({ fixedFields })` does. */
+  fixedFields?: string[]
+  fixedFieldsTitle?: string
+  fixedFieldsText?: string
+  /** An existing connection's `authId`, to sign in to it again in place (`isExpired` in `user.listConnections()`). */
+  authId?: string
+}
+
+/** The link `user.connectLink()` made: send the user's browser to `url`. It is for that user, lasts 15 minutes and works once. */
+export interface ConnectLink {
+  url: string
+  /** When the link stops working, ISO 8601. */
+  expiresAt: string
+}

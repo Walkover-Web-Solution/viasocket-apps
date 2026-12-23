@@ -755,6 +755,47 @@ test('listActions: an unknown slug is a 404 with the message, and is not kept', 
   assert.equal(calls.length, 2)
 })
 
+test('connectLink posts the slug, the return page and the options by their API names, and answers { url, expiresAt }', async () => {
+  const reply = { url: 'https://embedfrontend.viasocket.com/embed?connectLink=c0de', expires_at: '2026-12-23T10:15:00.000Z' }
+  const { user, calls } = client([{ status: 201, body: { success: true, data: reply } }, { status: 201, body: { success: true, data: reply } }])
+
+  assert.deepEqual(await user.connectLink('slack', { returnTo: 'https://myapp.com/connect/done' }), {
+    url: 'https://embedfrontend.viasocket.com/embed?connectLink=c0de',
+    expiresAt: '2026-12-23T10:15:00.000Z'
+  })
+  assert.equal(calls[0].url, 'https://flow-api.viasocket.com/embed/connect-link')
+  assert.equal(calls[0].method, 'POST')
+  assert.match(calls[0].headers.authorization, /^eyJ/, 'the user\'s embed token goes in the authorization header')
+  assert.deepEqual(JSON.parse(calls[0].body), { app: 'slack', return_to: 'https://myapp.com/connect/done' }, 'an option left out is not sent')
+
+  await user.connectLink('slack', {
+    returnTo: 'https://myapp.com/connect/done',
+    state: 'settings',
+    actions: ['rowact1'],
+    skipActionSelection: true,
+    limitToActions: true,
+    fixedFields: ['channel'],
+    fixedFieldsTitle: 'Pick a channel',
+    fixedFieldsText: 'Only this channel is used.',
+    authId: 'auth8f3a9c2d'
+  })
+  assert.deepEqual(JSON.parse(calls[1].body), {
+    app: 'slack',
+    return_to: 'https://myapp.com/connect/done',
+    state: 'settings',
+    actions: ['rowact1'],
+    skip_action_selection: true,
+    limit_to_actions: true,
+    fixed_fields: ['channel'],
+    fixed_fields_title: 'Pick a channel',
+    fixed_fields_text: 'Only this channel is used.',
+    auth_id: 'auth8f3a9c2d'
+  })
+
+  await assert.rejects(() => user.connectLink('slack', {}), /returnTo is required/)
+  await assert.rejects(() => user.connectLink('', { returnTo: 'https://myapp.com/x' }), /app is required/)
+})
+
 test('enable by slug posts to the services route and keeps the slug; by service id it keeps the old route', async () => {
   const reply = { script_id: 'scriXk3PqLm9', webhook_url: 'https://flow.sokt.io/func/scriXk3PqLm9', service: 'gmail', service_id: 'rowo0bqrhj5g', auth_id: 'auth8f3a9c2d' }
   const { user, calls } = client([{ status: 201, body: { success: true, data: reply } }, ok({ script_id: 's', webhook_url: 'w', service_id: 'rowo0bqrhj5g', auth_id: 'a' })])
