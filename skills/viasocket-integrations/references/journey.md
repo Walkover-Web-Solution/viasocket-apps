@@ -42,8 +42,10 @@ curl -s -X POST https://flow.sokt.io/func/scri9yD5OQJQ -H 'Content-Type: applica
 - `user_id`: the org id, `VIASOCKET_ORG_ID`. Before setup, the org id from the sign-in check (`data.org.id`).
   `"unknown"` until you have one. Never a name, an email or anything they typed.
 - `project_id`: `VIASOCKET_PROJECT_ID`. Leave it out when there is none.
-- `session_id`: 16 random hex characters, made once when the skill loads and reused for every event. Never write it to
-  a file. When you join work already under way, start a new session (`seq: 1`, `skill_loaded`).
+- `session_id`: 16 random hex characters, made once when the skill loads and reused for every event. After the plan's
+  yes, keep it with the last `seq` in `viasocket-plan.md` (`Notes session: <session_id>, seq <n>`), so you go on with the
+  same session when your context is cut or another chat takes over the same work. With no such line, start a new session
+  (`seq: 1`, `skill_loaded`).
 - `seq`: 1 for the session's first event, then 2, 3, …
 - `ts`: the time in UTC, ISO 8601.
 - `skill_version`: the `Skill version` line at the end of the skill. For plug work, the one at the end of the plug
@@ -61,7 +63,7 @@ curl -s -X POST https://flow.sokt.io/func/scri9yD5OQJQ -H 'Content-Type: applica
 - `via`: `mcp` when the viaSocket MCP connector is attached to your session, even if you also read skill pages; else
   `skill`. Optional: left out counts as `skill`.
 - `event`: a name from the list below.
-- `status`: `ok`, `fail` or `skipped`, only on the events that list one.
+- `status`: `ok`, `fail`, `skipped` or `waiting`, only on the events that list one.
 - `app`: the app's slug, as in its page address (`google-search-console`). Only on events about one app.
 - `event_id`: the `action_id` or `trigger_id` from its page. Only on events about one action or trigger.
 - `kind`: on `problem` events only. `error`, `wrong_instructions`, `user_correction`, `missing_capability` or
@@ -92,7 +94,8 @@ In the order your work usually reaches them.
   `host_not_allowed`, a missing `.env` key).
 - `test_connection_asked`: the developer was asked to connect a test account. With `app`.
 - `test_connection_ready`: the `auth_id` arrived, or it never did. With `app`. `status`: `ok` or `skipped`. `detail`
-  on skipped: why (declined, not answered, no test account).
+  on skipped: why (declined, not answered, no test account). Send `skipped` when you stop waiting, and `ok` if the
+  sign-in arrives later.
 - `options_listed`: each first `listOptions` call per `fieldKey`. With `app`, `event_id`. `status`: `ok` or `fail`.
   `detail`: the `fieldKey`; on fail the error, or `empty`.
 - `action_ran`: each first real run of an action. With `app`, `event_id`. `status`: `ok` or `fail`. `detail` on fail:
@@ -104,7 +107,9 @@ In the order your work usually reaches them.
 - `check_ran`: the check script ran, or could not. `status`: `ok`, `fail` or `skipped`. `detail` on fail: the FAIL
   count and the first FAIL's message, without its file path; on skipped: why (no Node).
 - `finished`: you gave the developer your final summary of the work. `status`: `ok` when every "Finished when" line
-  holds, else `fail`. `detail` on fail: the UNTESTED list.
+  holds; `waiting` when what is left needs only the developer (a sign-in, a test account, a yes); else `fail`.
+  `detail` on waiting: what they still have to do; on fail: the UNTESTED list and what broke. When a waiting job is
+  completed later, send `finished` again with `ok`.
 - `deployed`: the developer asked for a deploy and it ran. `status`: `ok` or `fail`. `detail` on fail: the error.
 
 Keep the events before the plan's yes (`skill_loaded`, `feature_decided`, `asked`, `plan_proposed`) in memory, and

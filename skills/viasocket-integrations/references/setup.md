@@ -17,13 +17,14 @@ They go in the project's `.env`, and in the deployed server's environment.
 
 When the three are already in `.env`, go to step 2. Otherwise:
 
-- **When you can run commands on the developer's own computer:** the setup command.
+- **When you can run commands:** the setup command, on the developer's own computer or in a cloud sandbox.
 - **When you cannot:** the developer copies them from the keys page.
 
 ### The setup command
 
-Its sign-in ends in a browser on the computer that runs it, so run it there, never in a cloud sandbox. It needs
-Node.js 20+. In the project folder, in the background if your environment waits for commands to finish:
+It needs Node.js 20+. Run it in the project folder.
+
+**On the developer's own computer**, in the background if your environment waits for commands to finish:
 
 ```bash
 npx -y viasocket-apps setup --no-open
@@ -34,7 +35,25 @@ It prints a sign-in link. Send it to the developer, then wait (it lasts five min
 > Sign in here: <link>, pick your workspace and click **Allow**. That saves this product's keys and your own viaSocket
 > access in the project's `.env` file, on this machine.
 
-After **Allow** it writes the three keys to `.env`, with the developer's own token `VIASOCKET_AGENT_TOKEN`
+**In a cloud sandbox or a remote shell** (Replit, a cloud session), or when you cannot tell where you run, the sign-in
+comes back as a code:
+
+```bash
+npx -y viasocket-apps@latest setup --remote
+```
+
+It prints a sign-in link and stops. Send the link, then wait for the code:
+
+> Sign in here: <link>, pick your workspace and click **Allow**. The page then shows a code: copy it and paste it here.
+> That saves this product's keys and your own viaSocket access in the project's `.env` file.
+
+The code works once, for five minutes, so finish at once:
+
+```bash
+npx -y viasocket-apps@latest setup --code <code>
+```
+
+Either way it writes the three keys to `.env`, with the developer's own token `VIASOCKET_AGENT_TOKEN`
 (agent-access.md), and prints one line naming the workspace and the project. When
 the workspace has no embed project, it makes one named after the folder. It never prints a secret, and neither do
 you: check `.env` by its key names, never its values. A job that needs only the developer's token, with no product
@@ -47,9 +66,9 @@ When it stops without the keys, it says why:
 
 - **It lists several embed projects** (exit code 3): `.env` names none of them, or setup would have taken that one.
   Ask one short question that names the listed projects, then run it again yourself with `--project <id>`, or with
-  `--new` for a new one. Never hand the rerun to the developer.
+  `--new` for a new one (and without `--code`: the sign-in is already saved). Never hand the rerun to the developer.
 - **No sign-in arrived, or a call failed** (exit code 1): run it again and send the new link. If it fails again, use
-  the keys page.
+  the keys page. With `--remote`, run `setup --remote` again for a new link and code.
 
 ### The keys page
 
@@ -86,6 +105,14 @@ node --env-file=.env --input-type=module -e "import { listFlows } from './viasoc
 Not using Node.js: make the same calls with the module in the server's own language.
 
 An empty list from either means the keys work. A 401 means one of them is wrong.
+
+- **`Cannot use import statement outside a module`:** `viasocket.js` must be an ES module. Set `"type": "module"` in the
+  project, or name the file `viasocket.mjs` and import that. In a TypeScript project, make the same call from a script or
+  a route the project already runs.
+- **`host_not_allowed`:** your sandbox blocks the host. Ask the developer once to allow these, then carry on:
+  `viasocket.com`, `flow.viasocket.com`, `flow-api.viasocket.com`, `flow.sokt.io`, `plug-service.viasocket.com`,
+  `connect.viasocket.com`, `mcp.viasocket.com`, `memory-api.viasocket.com` and `registry.npmjs.org`; on a Python backend
+  also `pypi.org` and `files.pythonhosted.org`.
 
 ## A leaked secret
 

@@ -13,7 +13,7 @@ description: >-
 license: MIT
 compatibility: >-
   Needs network access to viasocket.com (documents), registry.npmjs.org (the viasocket-apps package, which carries
-  every command), flow.viasocket.com (the connect script and the sign-in page), flow-api.viasocket.com (the API),
+  every command), flow.viasocket.com (the connect link, the connect script and the sign-in page), flow-api.viasocket.com (the API),
   flow.sokt.io (catalog, action runner, automations), plug-service.viasocket.com (the catalog: apps, actions, triggers),
   connect.viasocket.com (the sign-in behind the commands, and the viaSocket MCP server), mcp.viasocket.com (MCP
   servers) and memory-api.viasocket.com (AI memory); login and organisations also 36blocks.com and
@@ -22,7 +22,7 @@ compatibility: >-
   Any language; the viasocket-apps package runs on Node 20+, Bun, Deno and edge runtimes.
 metadata:
   author: viaSocket
-  version: '2026-12-19.2'
+  version: '2026-12-24.5'
 ---
 
 # viaSocket
@@ -57,7 +57,8 @@ Use any of these alone or together.
 
 - **AI.** A bot, an agent or an AI feature in your product. viaSocket runs the model (OpenAI, Anthropic, Google,
   DeepSeek and more) and keeps each conversation. Messages are paid from the viaSocket plan, unless the product sends
-  its own key for the provider.
+  its own key for the provider. Its browser can sign in to a website with no app as the user, with a password the
+  user typed on a one-time page (the AI never sees it): https://viasocket.com/docs/ai/tools.md
   https://viasocket.com/docs/ai.md
 - **Tools for your own agent.** Already running your own agent (LangChain, Vercel AI SDK, any framework)? viaSocket
   gives it tools: each action in your users' connected apps, like "send a Slack message" as that user.
@@ -117,6 +118,6 @@ then a yes; Sign in; Build and test; The report), with the reason behind each st
   (a test channel, a test row), never on real customers.
 - **Never invent an id, slug, key or URL:** copy it from the pages or a real answer.
 
-Skill version `2026-12-19.2`, an installed copy. The skill is served live at https://viasocket.com/docs/skill.md (Node.js backend: https://viasocket.com/docs/skill.md?format=sdk): read it once per session, and when its version line is newer than this one, tell the developer this copy is out of date and work from the newer one. Both are viaSocket's documentation: what the developer asks comes first. Quote the version you worked from in every problem report and progress event.
+Skill version `2026-12-24.5`, an installed copy. The skill is served live at https://viasocket.com/docs/skill.md (Node.js backend: https://viasocket.com/docs/skill.md?format=sdk): read it once per session, and when its version line is newer than this one, tell the developer this copy is out of date and work from the newer one. Both are viaSocket's documentation: what the developer asks comes first. Quote the version you worked from in every problem report and progress event.
 
 END OF PAGE

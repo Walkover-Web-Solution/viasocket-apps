@@ -50,6 +50,8 @@ Follow the skill's five steps ("How to work", working.md), with these additions:
 4. **Build,** reading the page for each thing the product needs:
 
    - **Connect an app and store its `auth_id`:** connect.md
+   - **Let the user limit a connection to one job** (these actions only, this channel or sheet only), when the
+     product needs nothing else from the app: the same page, "Letting the user limit a connection"
    - **Read a connected app's options and run its actions:** actions-and-events.md
    - **List, pause, reconnect or disconnect a user's connections and flows:**
      manage.md

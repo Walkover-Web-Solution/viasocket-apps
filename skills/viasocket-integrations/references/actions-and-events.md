@@ -42,7 +42,8 @@ whose name looks technical. Each input comes from one of three places:
 - **The product's code sets it.** Only when one value is right for every user.
 
 An id that stays the same on every run, such as the user's site or workspace, is picked once, right after Connect:
-connect.md, "Right after Connect".
+connect.md, "Right after Connect". The Connect popup can ask for it instead, and
+viaSocket then fills it on every run: the same page, "Letting the user limit a connection".
 
 ## Run an action
 
@@ -136,6 +137,7 @@ https://viasocket.com/docs/automations.md, "The trigger".
 | An empty option list | `existingFields` is flat or misses a value the field needs; or the field answered a `message`: show it. |
 | 400 `'<key>' has no options to list` | The `fieldKey` is not the full dotted path. Send one the error names. |
 | `Auth data not found` on a run, `Invalid authentication selected` on options | The connection was removed, or the `auth_id` is not your product's. Show the user a Connect button for that app, save the new `auth_id`, and enable it once. |
+| 403 `This connection was limited by its user after this app was enabled` | Only for an app enabled before December 2026, when viaSocket could not yet limit a connection: its flow cannot apply the limit. Delete that flow (`setFlowStatus(userId, scriptId, 0)`), enable the app again and store the new `script_id`. |
 | `Flow is currently paused` | The enabled app was paused (status `2`). Resume it with status `1` (manage.md); do not enable it again, which makes a second one. |
 | `runAction` throws "no flow has this script_id" | The `script_id` was deleted or mistyped. Find the enabled app again, or enable it. |
 | `sampleEvent` throws with `"No response"` | It got a version id or a key. Send the `trigger_id` from the trigger's page. |

@@ -6,8 +6,9 @@ Test every call once on a real account before you build on it. Running an action
 event, needs a connection, and only a person can sign in. So every app integration needs a test connection. An app
 without sign-in needs none: its `auth_id` is `NoAuth`. Code that never ran on a real connection is **UNTESTED**
 (working.md, "4. Build and test", says what that means), and the report says so for
-each action and trigger. Sections 1 and 2 are the two ways to make a test connection. Section 3 says why the
-developer's own connections cannot stand in for it. The last sections say what to run once it exists.
+each action and trigger. Section 1 makes a test connection wherever you can run a command. Section 2 is for an agent
+that cannot run one. Section 3 says why the developer's own connections cannot stand in for it. The last sections say
+what to run once it exists.
 
 **The test user id** is the product's own id for whoever connects during the test:
 
@@ -20,35 +21,40 @@ accounts.
 
 ## 1. From the terminal, before the product has a screen
 
-This is the quickest way. It needs Node.js 20+ and the three keys in `.env`, and it works only on a machine the
-developer's browser can reach. A cloud sandbox's `127.0.0.1` is not reachable, so use section 2 there. In the
-project folder, run:
+This works wherever you can run a command: a laptop, a remote shell, a cloud sandbox. It needs Node.js 20+ and the
+three keys in `.env`. In the project folder, run:
 
 ```bash
-npx -y viasocket-apps connect <app_slug> --user apps-api-test-user --no-open
+npx -y viasocket-apps@latest connect <app_slug> --user apps-api-test-user --no-open
 ```
 
-- It prints the URL of a one-button page on `127.0.0.1`. With `--no-open` it never opens a browser itself.
-- Ask the developer to open that URL, click Connect and sign in.
-- When the sign-in lands, it enables the app for that user, or finds it already enabled.
-- It waits up to five minutes (`--timeout <seconds>` changes this). If nothing arrives, it exits with code 1. Run it
-  again and give the developer the new URL.
-- If your environment waits for commands to finish, run it in the background. The URL is printed first and the
-  result last, so read the URL as soon as it appears.
+- It prints a viasocket.com link (a connect link: one use, until the time it prints). With `--no-open` it never opens a
+  browser itself.
+- Give the developer that link in the first line of a message, and ask them to open it and sign in with an account
+  they can test with. viaSocket's page tells them when the app is connected.
+- When the sign-in lands, the command enables the app for that user, or finds it already enabled, and exits with
+  code 0.
+- It waits up to five minutes (`--timeout <seconds>` changes this) and hears of a success only. If the developer
+  says the page showed an error, or that they cancelled, stop the command and run it again for a new link. If
+  nothing arrives, it exits with code 1.
+- When the developer signs in after that, run the same command with `--check` in place of `--no-open`: it finishes
+  without a new link.
+- If your environment waits for commands to finish, run it in the background. The link is printed first and the
+  result last, so read the link as soon as it appears.
 
 ## 2. Through the product's own Connect button
 
-Use this when section 1 cannot run. It needs the product's Connect button
-(connect.md): the token endpoint, the button, and the endpoint
-that stores the `auth_id`. Run the product and sign in with a test account of its own (make one if there is none).
+Use this when you cannot run commands at all (a builder). It needs the product's Connect step
+(connect.md): the link's two routes, or the token endpoint, the button and the
+endpoint that stores the `auth_id`. Run the product and sign in with a test account of its own (make one if there is
+none).
 Then ask, in the first line of a message:
 
 > Open <the product's address, local or its preview>, sign up or log in, click **Connect <app>** and sign in with an
 > account you can test with. Tell me when the page says it is connected.
 
-One click tests the token endpoint, the popup, the stored `auth_id` and the first real call together. If you cannot
-run commands at all (a builder), ask for this click once the button exists. Until then it is the one open item in
-the report.
+One click tests the link (or the token endpoint and the popup), the stored `auth_id` and the first real call
+together. Ask for it once the button exists. Until then it is the one open item in the report.
 
 ## 3. With the viaSocket connector or the agent token
 

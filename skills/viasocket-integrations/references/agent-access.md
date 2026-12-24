@@ -2,7 +2,7 @@
 
 Back to the skill: https://viasocket.com/docs/skill.md
 
-Contents: Pick one way, in your first reply; 1. The viaSocket MCP server, already signed in; 2. A sign-in command, when you can run a command on the machine where their browser is; 3. A token they paste, for every other agent; Using the token (ways 2 and 3); Rules for the token; Which workspace
+Contents: Pick one way, in your first reply; 1. The viaSocket MCP server, already signed in; 2. A sign-in command, when you can run commands; 3. A token they paste, for every other agent; Using the token (ways 2 and 3); Rules for the token; Which workspace
 
 `VIASOCKET_AGENT_TOKEN` is the developer's own viaSocket token. It signs what belongs to the product itself rather
 than to one of its end users: the product's own automations (my-automations.md),
@@ -20,10 +20,10 @@ Your session decides, not the developer. Never list the ways to them, and never 
 
 - **Your tool list has `get_org_details_by_token`:** way 1. Ask nothing, and never ask which workspace. Only when
   the developer named a workspace and the check answers another one: the next line.
-- **You run commands on the developer's own computer:** way 2. After the plan's yes, run the command yourself and
-  send the one link it prints. Never ask them to run it, and never hand them steps to follow when a command and one
-  link do the job.
-- **A cloud session or sandbox, without those tools:** way 3. Ask once, in your first reply, beside the plan.
+- **You run commands, on the developer's own computer or in a cloud sandbox:** way 2. After the plan's yes, run the
+  command yourself and send the one link it prints. Never ask them to run it, and never hand them steps to follow when
+  a command and one link do the job.
+- **You cannot run commands, and have none of those tools:** way 3. Ask once, in your first reply, beside the plan.
 
 ## 1. The viaSocket MCP server, already signed in
 
@@ -37,13 +37,12 @@ plugs.md.
 
 Check you are in with `get_org_details_by_token`: it answers `data.org.id`. An error that says to sign in, or an empty
 answer, means the connector's sign-in lapsed. Say in one line that the sign-in needs doing again, without explaining
-connectors. Take way 2 when you can run a command on the machine where their browser is. With only the connector, use
-its own sign-in below. Check again before every write: a sign-in can end in the middle of a job, and the flow helpers
-then answer empty lists instead of an error.
+connectors. Take way 2 when you can run commands. With only the connector, use its own sign-in below. Check again before
+every write: a sign-in can end in the middle of a job, and the flow helpers then answer empty lists instead of an error.
 
 **The connector is in another workspace.** The check answers the workspace the connector is signed in to
 (`data.org.name`, `data.org.id`). Work in it, and never ask which workspace they want. Only when the developer
-named another workspace: take way 2 when you run commands on their computer, since its link lets them pick the
+named another workspace: take way 2 when you can run commands, since its link lets them pick the
 workspace. Never ask them to reconnect the connector then, and never hand them steps to follow. With only the
 connector, its own sign-in below is the one way: name the workspace to pick.
 
@@ -59,7 +58,7 @@ an MCP server when your client lets you do that yourself. When only they can, do
 When they say it is done, call `get_org_details_by_token`: the call confirms the sign-in, not the person. If they do
 not find the setting, or it still fails, take the next way at once. Do not walk them through their client.
 
-## 2. A sign-in command, when you can run a command on the machine where their browser is
+## 2. A sign-in command, when you can run commands
 
 Two commands, one sign-in: each prints a link, the developer picks the workspace and clicks **Allow**, and the
 command writes to `.env` and prints one line naming the workspace. Pick by what the job needs:
@@ -76,9 +75,12 @@ command writes to `.env` and prints one line naming the workspace. Pick by what 
 > Sign in here: <link>, pick <the workspace> and click **Allow**. That saves your own viaSocket access in the
 > project's `.env` file, on this machine.
 
+In a cloud sandbox or a remote shell, use `--remote` in place of `--no-open`, then finish with `--code <code>`: "The setup
+command" on setup.md shows both steps and what to say.
+
 ## 3. A token they paste, for every other agent
 
-Use it in a cloud session or sandbox without the viaSocket tools. Ask once, then wait:
+Use it when you cannot run commands and have no viaSocket tools. Ask once, then wait:
 
 > Open https://flow.viasocket.com/agent-access, sign in (or sign up), click **Copy**, and paste it into
 > <the exact place>. Tell me when done.
