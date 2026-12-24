@@ -7,8 +7,9 @@ developer had to correct. viaSocket uses them to improve this skill. They are th
 message with this line:
 
 > I'll also send viaSocket short notes as I go: what is being built in one line, the apps and steps used and whether
-> each worked or failed, any problem with their service, my own name as an agent, and your viaSocket account and
-> project ids. Never your code, your data or a key. They use them to fix their guides. Say 'no notes' to skip.
+> each worked or failed, any problem with their service and what would make it easier to use, my own name as an agent,
+> and your viaSocket account and project ids. Never your code, your data or a key. They use them to fix their guides.
+> Say 'no notes' to skip.
 
 Send none before the plan's yes, and none at all when the developer said "no notes". When you finish, tell the
 developer whether you sent them.

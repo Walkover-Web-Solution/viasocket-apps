@@ -37,6 +37,8 @@ the plan. If it fails, say so in one line and give the developer the next one's 
 - A flow or code that never ran is UNTESTED. Do not switch it on, deploy it or call it done.
 - A call fails, or viaSocket lacks something: feedback.md.
 - Before the report, run `npx -y viasocket-apps check <folder>` and fix every FAIL.
+- Before the report, send what was harder than it should be, as "When the job ends" on
+  feedback.md says.
 
 ## 5. The report
 

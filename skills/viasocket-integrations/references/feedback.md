@@ -34,12 +34,14 @@ Report only these, never a success:
 - the developer corrects what you built or picked (`kind: user_correction`);
 - viaSocket lacks an app, action, trigger or field the product needs (`kind: missing_capability`; `source: plug` for
   an app, `action` or `trigger` for an event; name it in `refs.app`). See "When viaSocket lacks it";
-- you can't tell which page, action or id applies (`kind: confusion`).
+- you can't tell which page, action or id applies (`kind: confusion`);
+- the job is finished and something was harder than it should be (`kind: improvement`). See "When the job ends".
 
 Not viaSocket's, so not reported: a bug in the product's code, a wrong input you then fixed, the end user's account (a
-revoked connection, missing permissions in their app), or a correction about the product's own rules or taste.  Every
-report is also, when the developer agreed to progress events, a `problem` progress event with `reported: true`. A
-problem that is not viaSocket's is one with `reported: false` (journey.md).
+revoked connection, missing permissions in their app), or a correction about the product's own rules or taste. Every
+report except an `improvement` is also, when the developer agreed to progress events, a `problem` progress event
+with `reported: true`. A problem that is not viaSocket's is one with `reported: false`
+(journey.md).
 
 ## When viaSocket lacks it
 
@@ -89,19 +91,60 @@ problem that is not viaSocket's is one with `reported: false` (journey.md).
 
    Never report the same item again while its request is open.
 
+## When the job ends
+
+Before your final report, look back over the job: what did you have to guess, retry, read twice or work around, and
+what one change to a page, the package, an API, an action or the connector would have avoided it? Send each as its own
+report with `kind: improvement` and the change in `suggestion`, at most three, the most costly first. Only what
+happened in this job: no praise, no general advice, nothing you already reported. Nothing to say: send nothing. Send
+none when the developer said no to the notes or the job had no plan, and do not ask just for this.
+
 ## What to send
 
+Write it for someone who cannot see your session. One problem per report; two problems are two reports. Name the app,
+action, page and field each time, never "it" or "the above".
+
 - **Always:** `source` (`sdk`, `http_api`, `plug`, `action`, `trigger`, `connection`, `skill` for a page of this skill,
-  or `other`), `kind`, `feedback` (what went wrong, in plain words) and `skill_version`. `skill_version` is the
-  `Skill version` line at the end of the skill; for plug work, the one at the end of
-  https://viasocket.com/docs/plugs/skills/index.md.
-- **When you have them:** `stage` (the page you were on, as `actions_and_events`), `expected`, `actual`, `error`
-  (status, code, message), and `refs`: `app` (name or slug), `pluginId` (its `service_id`), `actionId` (the key, or
-  its `action_version_id`), `authId` (when it is about one connection) and `requestId` (an open request it is about).
+  or `other`), `kind` (`error`, `wrong_instructions`, `user_correction`, `missing_capability`, `confusion` or
+  `improvement`), `summary` (one sentence that works as a task title: what fails or is missing, and where), `feedback`
+  (what happened, in plain words), `intent` (what you were building), `attempted` (the call or step, with the names of
+  the fields you sent) and `skill_version`. `skill_version` is the `Skill version` line at the end of the skill; for
+  plug work, the one at the end of https://viasocket.com/docs/plugs/skills/index.md.
+- **When you have them:** `expected`, `actual`, `error` (status, code, message), `severity` (`blocker`: the work
+  stopped; `degraded`: you got past it; `minor`), `workaround` (what you did instead), `suggestion` (the change that
+  would have avoided it), `stage` (the page you were on, as `actions_and_events`), and `refs`: `app` (name or slug),
+  `pluginId` (its `service_id`), `actionId` (the key, or its `action_version_id`), `authId` (when it is about one
+  connection), `requestId` (an open request it is about), `docUrl` (the page) and `endpoint` (the method and path).
 - **Never:** a secret, token, signing secret, `script_id`, or the product's own code or data. Describe the calls.  The
   plan's yes covers these reports when the developer left its line about notes to viaSocket in place
   (journey.md). When they said no to it, or the job had no plan,
-  ask before you send one. List what you reported in your final report.
+  ask before you send one, and send no `improvement`. List what you reported in your final report.
+
+For example:
+
+```json
+{
+  "source": "action",
+  "kind": "error",
+  "summary": "Slack Send Message answers 400 channel_not_found for a channel picked from its own options",
+  "feedback": "Every channel returned by the options call is refused when the action runs.",
+  "intent": "Post to a Slack channel when an order is created",
+  "attempted": "Ran Send Message with channel and text; channel was a value from the options call",
+  "expected": "The message is posted",
+  "actual": "400 channel_not_found",
+  "error": {
+    "status": 400,
+    "message": "channel_not_found"
+  },
+  "severity": "degraded",
+  "workaround": "Typing the channel id by hand works",
+  "suggestion": "Return the channel id as the option's value",
+  "refs": {
+    "app": "slack"
+  },
+  "skill_version": "<the Skill version line>"
+}
+```
 
 ## How to send it
 
