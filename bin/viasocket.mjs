@@ -6,7 +6,8 @@
  *   npx -y viasocket-apps login [--env .env] [--no-open] [--timeout 300]
  *   npx -y viasocket-apps setup [--env .env] [--project <id> | --new] [--name <title>] [--no-open] [--timeout 300]
  *   npx -y viasocket-apps mcp [--file viasocket.mcp.json] [--ids viasocket.mcp.ids.json] [--call <tool> --args <json> --token <t>]
- *   npx -y viasocket-apps connect <app> [--user <id>] [--env .env] [--no-open] [--timeout 300]
+ *   npx -y viasocket-apps <login | setup> --remote, then the same command with --code <code>
+ *   npx -y viasocket-apps connect <app> [--user <id>] [--env .env] [--no-open] [--timeout 300] [--check]
  *   npx -y viasocket-apps oauth-app <app> [--id-env <NAME> --secret-env <NAME>] [--remove] [--env .env]
  *   npx -y viasocket-apps check [folder or file ...]
  *
@@ -18,6 +19,11 @@
  * authorize page in your browser — sign in, pick the workspace, click Allow — and the page sends
  * the code back to that port. The command swaps the code for the token, writes it to .env as
  * VIASOCKET_AGENT_TOKEN with VIASOCKET_ORG_ID, and prints the workspace. Nothing here prints a secret.
+ *
+ * `login --remote` and `setup --remote` are the same sign-in where the browser is on another computer (a cloud
+ * sandbox, a remote shell), which 127.0.0.1 cannot reach. The link ends on a viaSocket page that shows a one-time
+ * code; the person gives it to whoever ran the command, and the same command with `--code <code>` finishes. The
+ * code alone is worth nothing: the PKCE verifier it needs stays in a private file on this machine until then.
  *
  * `setup` is `login` (skipped when .env already holds a working token) plus what a product needs:
  * the workspace's one embed project — reused when there is one, created when there is none, asked
@@ -32,8 +38,9 @@
  * from the agent token (signing in first when .env has none) and keeps it in .env.
  *
  * `connect <app>` connects one app for one end user without a frontend: it prints a viaSocket connect link (one
- * use, 15 minutes) that opens in any browser, on this machine or another, waits until that user's connections show
- * the sign-in, then enables the app, so the agent tools run on it at once. It needs what `setup` writes.
+ * use, for a limited time) that opens in any browser, on this machine or another, waits until that user's connections
+ * show the sign-in, then enables the app, so the agent tools run on it at once. `--check` makes no link: it finishes
+ * for a sign-in that landed after the command stopped waiting. It needs what `setup` writes.
  *
  * `oauth-app <app>` is for a product that has its own OAuth app with a provider: it saves that app's client ID and
  * client secret for the product's embed project, so the product's users sign in to <app> through it instead of
@@ -51,7 +58,8 @@
 import { createServer } from 'node:http'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
-import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { askProject } from './pick-project.mjs'
 
@@ -68,6 +76,8 @@ const API = (process.env.VIASOCKET_API_URL || 'https://flow-api.viasocket.com').
 const DASHBOARD = 'https://flow.viasocket.com/agent-access'
 /** The page that shows a product's three keys with one Copy button, for a sign-in that never arrived. */
 const EMBED_KEYS = 'https://flow.viasocket.com/embed-keys'
+/** Where a --remote sign-in ends: the page shows the one-time code to give back to the command. */
+const REMOTE_REDIRECT = process.env.VIASOCKET_REMOTE_REDIRECT || 'https://flow.viasocket.com/sign-in-code'
 /** The page where a product's own client ID and secret for one app are saved by hand. */
 const EMBED_OAUTH_APP = 'https://flow.viasocket.com/embed-oauth-app'
 /** The public catalog: one app by its slug or service id, no sign-in. */
@@ -107,6 +117,10 @@ function usage(code) {
       '                    anywhere else it lists them and exits 3)',
       '  --new             setup: a new embed project for this product, even when the workspace has others',
       '  --name <title>    setup: the name for the embed project it creates when there is none (default: this folder)',
+      '  --remote          login, setup: the browser is on another computer (a cloud sandbox): print a link that ends',
+      '                    on a page with a one-time code, and stop',
+      '  --code <code>     login, setup: finish the --remote sign-in with that code',
+      '  --check           connect: make no link; finish for a sign-in that landed after an earlier run stopped waiting',
       '  --no-open         print the URL instead of opening a browser (a remote shell, a sandbox)',
       '  --timeout <s>     how long to wait for the browser (default 300)',
       '  -h, --help        this text'
@@ -134,7 +148,10 @@ function parseArgs(argv) {
     user: 'me',
     idEnv: '',
     secretEnv: '',
-    remove: false
+    remove: false,
+    remote: false,
+    code: '',
+    check: false
   }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -149,6 +166,9 @@ function parseArgs(argv) {
     else if (arg === '--id-env') options.idEnv = next()
     else if (arg === '--secret-env') options.secretEnv = next()
     else if (arg === '--remove') options.remove = true
+    else if (arg === '--remote') options.remote = true
+    else if (arg === '--code') options.code = next()
+    else if (arg === '--check') options.check = true
     else if (arg === '--user') options.user = next()
     else if (arg === '--env') options.env = next()
     else if (arg === '--file') options.file = next()
@@ -169,6 +189,10 @@ function parseArgs(argv) {
     }
   }
   if (!Number.isFinite(options.timeout) || options.timeout <= 0) usage(2)
+  if ((options.remote || options.code) && options.command !== 'login' && options.command !== 'setup') {
+    console.error('--remote and --code are for login and setup')
+    usage(2)
+  }
   if (options.command === 'connect' && !options.app) {
     console.error('connect needs the app, by its slug: connect slack')
     usage(2)
@@ -384,12 +408,69 @@ function waitForCode({ state, timeout, onReady }) {
   })
 }
 
+/** The authorize page's URL for one sign-in. */
+function authorizeUrl({ metadata, client, redirectUri, verifier, state }) {
+  const url = new URL(metadata.authorization_endpoint)
+  url.search = new URLSearchParams({
+    response_type: 'code',
+    client_id: client.client_id,
+    redirect_uri: redirectUri,
+    code_challenge: base64url(createHash('sha256').update(verifier).digest()),
+    code_challenge_method: 'S256',
+    state,
+    resource: RESOURCE
+  }).toString()
+  return url.toString()
+}
+
+/** Where a --remote sign-in for this env file waits for its code: outside the project, so it is never committed. */
+const pendingFile = (envFile) => join(tmpdir(), `viasocket-sign-in-${createHash('sha256').update(envFile).digest('hex').slice(0, 16)}.json`)
+
+/** `--remote`: prints the link and keeps what `--code` needs to finish. */
+async function startRemoteSignIn(options, envFile) {
+  const metadata = await discover(RESOURCE)
+  const client = await registerClient(metadata.registration_endpoint, REMOTE_REDIRECT)
+  const verifier = base64url(randomBytes(32))
+  const url = authorizeUrl({ metadata, client, redirectUri: REMOTE_REDIRECT, verifier, state: randomBytes(16).toString('hex') })
+  const file = pendingFile(envFile)
+  // Never write through a file someone else left there: this one holds the verifier.
+  if (existsSync(file)) unlinkSync(file)
+  writeFileSync(file, JSON.stringify({ tokenEndpoint: metadata.token_endpoint, client, verifier }), { mode: 0o600, flag: 'wx' })
+  console.log(`Sign in to viaSocket (or sign up), pick your company if it asks, and click Allow:\n\n  ${url}\n`)
+  console.log(`The page then shows a one-time code. Within five minutes of it, run this same command with --code <code> in place of --remote.`)
+}
+
+/** `--code <code>`: the token of the --remote sign-in, or null after printing why. */
+async function finishRemoteSignIn(options, envFile) {
+  const file = pendingFile(envFile)
+  if (!existsSync(file)) {
+    console.error(`No sign-in is waiting for a code. Run \`${options.command} --remote\` first, on this machine and with the same --env.`)
+    return null
+  }
+  const { tokenEndpoint, client, verifier } = JSON.parse(readFileSync(file, 'utf8'))
+  try {
+    const token = await exchangeCode({
+      tokenEndpoint,
+      client,
+      code: options.code.trim(),
+      redirectUri: REMOTE_REDIRECT,
+      verifier,
+      resource: RESOURCE
+    })
+    unlinkSync(file)
+    return token.access_token
+  } catch (error) {
+    console.error(`${error.message}. A code works once, for five minutes. Run \`${options.command} --remote\` again for a new link.`)
+    return null
+  }
+}
+
 /** The whole sign-in: returns the access token, or null after printing why. */
-async function signIn(options) {
+async function signIn(options, envFile) {
+  if (options.code) return finishRemoteSignIn(options, envFile)
   const metadata = await discover(RESOURCE)
   const state = randomBytes(16).toString('hex')
   const verifier = base64url(randomBytes(32))
-  const challenge = base64url(createHash('sha256').update(verifier).digest())
 
   let redirectUri = ''
   let client = null
@@ -407,20 +488,11 @@ async function signIn(options) {
         fail()
         return
       }
-      const url = new URL(metadata.authorization_endpoint)
-      url.search = new URLSearchParams({
-        response_type: 'code',
-        client_id: client.client_id,
-        redirect_uri: redirectUri,
-        code_challenge: challenge,
-        code_challenge_method: 'S256',
-        state,
-        resource: RESOURCE
-      }).toString()
+      const url = authorizeUrl({ metadata, client, redirectUri, verifier, state })
       console.log(
         `Sign in to viaSocket (or sign up), pick your company if it asks, and click Allow (waiting ${options.timeout}s):\n\n  ${url}\n`
       )
-      if (options.open) openBrowser(url.toString())
+      if (options.open) openBrowser(url)
     }
   })
   if (reply?.error) {
@@ -444,13 +516,18 @@ async function signIn(options) {
 
 /** A working token and its org: the one in .env when it still works, else a fresh sign-in. */
 async function ensureToken(options, envFile) {
-  const saved = getEnv(envFile, TOKEN_ENV)
+  // A code in hand is a sign-in the person just did, perhaps to another workspace: it wins over the saved token.
+  const saved = options.code ? '' : getEnv(envFile, TOKEN_ENV)
   if (saved) {
     const org = await whoami(saved)
     if (org) return { token: saved, org, fresh: false }
     console.log(`The ${TOKEN_ENV} in ${options.env} no longer works; signing in again.`)
   }
-  const token = await signIn(options)
+  if (options.remote) {
+    await startRemoteSignIn(options, envFile)
+    return null
+  }
+  const token = await signIn(options, envFile)
   if (!token) return null
   const org = await whoami(token).catch(() => null)
   setEnv(envFile, TOKEN_ENV, token)
@@ -1166,23 +1243,34 @@ async function connectCommand(options, envFile) {
   let before, link
   try {
     before = await connectionsOf(token, serviceId)
-    link = await embedApi(token, 'POST', '/embed/connect-link', JSON.stringify({ app: options.app }))
+    if (!options.check) link = await embedApi(token, 'POST', '/embed/connect-link', JSON.stringify({ app: options.app }))
   } catch (error) {
     console.error(error.message)
     process.exitCode = 1
     return
   }
-  console.log(`Connect ${options.app} for user "${options.user}": open ${link.url} and sign in.`)
-  console.log(`The link works once, for 15 minutes. Waiting ${options.timeout}s for the sign-in.`)
-  if (options.open) openBrowser(link.url)
 
-  const authId = await waitForConnection({ token, serviceId, before, timeout: options.timeout })
-  if (!authId) {
-    console.error(
-      `No sign-in arrived in ${options.timeout}s. If the page showed an error or you cancelled, run the command again for a new link.`
-    )
-    process.exitCode = 1
-    return
+  let authId
+  if (options.check) {
+    // The latest sign-in: an earlier run printed the link and stopped waiting before it was used.
+    authId = [...before].sort(([, a], [, b]) => b.localeCompare(a))[0]?.[0]
+    if (!authId) {
+      console.error(`User "${options.user}" has not connected ${options.app} yet.`)
+      process.exitCode = 1
+      return
+    }
+  } else {
+    console.log(`Connect ${options.app} for user "${options.user}": open ${link.url} and sign in.`)
+    console.log(`The link works once, until ${link.expires_at}. Waiting ${options.timeout}s for the sign-in.`)
+    if (options.open) openBrowser(link.url)
+    authId = await waitForConnection({ token, serviceId, before, timeout: options.timeout })
+    if (!authId) {
+      console.error(
+        `No sign-in arrived in ${options.timeout}s. The link still works until ${link.expires_at}: once it has been used, run \`connect ${options.app} --check\` with the same --user. If the page showed an error or you cancelled, run the command again for a new link.`
+      )
+      process.exitCode = 1
+      return
+    }
   }
 
   // Enable once, so actions can run; an app this user already enabled is reused, never enabled twice.
@@ -1334,7 +1422,8 @@ async function main() {
 
   if (options.command === 'login') {
     // An explicit login always signs in: that is how a developer switches workspace.
-    const token = await signIn(options)
+    if (options.remote) return startRemoteSignIn(options, envFile)
+    const token = await signIn(options, envFile)
     if (!token) {
       process.exitCode = 1
       return
@@ -1356,7 +1445,8 @@ async function main() {
 
   const ensured = await ensureToken(options, envFile)
   if (!ensured) {
-    process.exitCode = 1
+    // --remote stopped on purpose: the link is printed and --code finishes.
+    process.exitCode = options.remote ? 0 : 1
     return
   }
   const { token, org } = ensured
