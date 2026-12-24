@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -178,6 +178,62 @@ test('a callback with the wrong state is refused and the command keeps waiting, 
   assert.equal(await exited, 1)
   assert.match(output.text, /No sign-in arrived/)
   assert.throws(() => readFileSync(envFile))
+})
+
+/** Plays the browser of a --remote sign-in, on another computer: the page it ends on, with the code in its address. */
+const allowRemote = async (output) => {
+  const [authorizeUrl] = output.text.match(/http:\/\/127\.0\.0\.1:\d+\/oauth\/x\/authorize\?\S+/)
+  const answer = await fetch(authorizeUrl, { redirect: 'manual' })
+  return new URL(answer.headers.get('location'))
+}
+const waitingSignIns = () => readdirSync(tmpdir()).filter((name) => name.startsWith('viasocket-sign-in-'))
+
+test('setup --remote prints a link that ends on a viaSocket page and stops; --code finishes the setup', async (t) => {
+  const envFile = tempEnv()
+  const fake = await fakeServer({ projects: [{ id: 'projONE00001', title: 'My product', status: 1 }] })
+  t.after(() => fake.server.close())
+  const before = waitingSignIns()
+  const started = run('setup', ['--remote'], fake, envFile)
+  assert.equal(await started.exited, 0, started.output.text)
+  assert.ok(!existsSync(envFile), 'something was written before the sign-in')
+
+  const page = await allowRemote(started.output)
+  assert.equal(page.origin + page.pathname, 'https://flow.viasocket.com/sign-in-code')
+  assert.deepEqual(fake.seen.register.redirect_uris, ['https://flow.viasocket.com/sign-in-code'])
+
+  const wrong = run('setup', ['--code', 'not-it'], fake, envFile)
+  assert.equal(await wrong.exited, 1)
+  assert.match(wrong.output.text, /A code works once, for five minutes/)
+
+  const finished = run('setup', ['--code', page.searchParams.get('code')], fake, envFile)
+  assert.equal(await finished.exited, 0, finished.output.text)
+  assert.equal(
+    readFileSync(envFile, 'utf8'),
+    'VIASOCKET_AGENT_TOKEN=tok_abc\nVIASOCKET_ORG_ID=83682\nVIASOCKET_PROJECT_ID=projONE00001\nVIASOCKET_EMBED_SECRET=psec-projONE00001\n'
+  )
+  assert.ok(!finished.output.text.includes('tok_abc') && !finished.output.text.includes('psec-'), 'a secret was printed')
+  assert.deepEqual(waitingSignIns(), before, 'the sign-in was left behind after it finished')
+
+  const again = run('setup', ['--code', 'code-1'], fake, envFile)
+  assert.equal(await again.exited, 1)
+  assert.match(again.output.text, /No sign-in is waiting for a code/)
+})
+
+test('login --remote and --code save the token over an older one; --remote with a working token needs no link', async (t) => {
+  const envFile = tempEnv('VIASOCKET_AGENT_TOKEN=old\n')
+  const fake = await fakeServer({ projects: [{ id: 'projONE00001', title: 'My product', status: 1 }] })
+  t.after(() => fake.server.close())
+  const started = run('login', ['--remote'], fake, envFile)
+  assert.equal(await started.exited, 0, started.output.text)
+  const page = await allowRemote(started.output)
+  const finished = run('login', ['--code', page.searchParams.get('code')], fake, envFile)
+  assert.equal(await finished.exited, 0, finished.output.text)
+  assert.equal(readFileSync(envFile, 'utf8'), 'VIASOCKET_AGENT_TOKEN=tok_abc\nVIASOCKET_ORG_ID=83682\n')
+
+  const setup = run('setup', ['--remote'], fake, envFile)
+  assert.equal(await setup.exited, 0, setup.output.text)
+  assert.doesNotMatch(setup.output.text, /authorize\?/)
+  assert.match(readFileSync(envFile, 'utf8'), /^VIASOCKET_PROJECT_ID=projONE00001$/m)
 })
 
 test('setup signs in, reuses the only embed project and writes all four values, never the secret to the screen', async (t) => {
@@ -856,12 +912,29 @@ test('connect reuses an app the user already enabled instead of enabling it twic
   assert.match(output.text, /connected for user "me" \(it was already enabled\)/)
 })
 
+test('connect --check finishes for the latest sign-in, and makes no new link', async (t) => {
+  const connections = [
+    connection('old_rowbu58rc'),
+    connection('new_rowbu58rc', { updated_at: '2026-12-23T09:00:00.000Z' }),
+    connection('authX_other', { service_id: 'rowother', updated_at: '2026-12-24T09:00:00.000Z' })
+  ]
+  const fake = await fakeEmbed({ connections })
+  t.after(() => fake.server.close())
+  const { exited, output } = runConnect(['slack', '--check'], fake, tempEnv(embedEnv))
+  assert.equal(await exited, 0, output.text)
+  assert.deepEqual(fake.seen.links, [])
+  assert.deepEqual(fake.seen.enabled, [{ app: 'slack', authId: 'new_rowbu58rc' }])
+})
+
 test('connect gives up when no sign-in lands, and refuses an unknown slug, a missing setup or an older backend', async (t) => {
   const fake = await fakeEmbed()
   t.after(() => fake.server.close())
   const idle = runConnect(['slack', '--timeout', '1'], fake, tempEnv(embedEnv))
   assert.equal(await idle.exited, 1)
-  assert.match(idle.output.text, /No sign-in arrived in 1s\. If the page showed an error or you cancelled, run the command again/)
+  assert.match(idle.output.text, /No sign-in arrived in 1s\. The link still works until 2026-12-23T10:15:00\.000Z: once it has been used, run `connect slack --check`/)
+  const early = runConnect(['slack', '--check'], fake, tempEnv(embedEnv))
+  assert.equal(await early.exited, 1)
+  assert.match(early.output.text, /User "me" has not connected slack yet/)
 
   const unknown = runConnect(['slak'], fake, tempEnv(embedEnv))
   assert.equal(await unknown.exited, 1)

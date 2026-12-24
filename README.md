@@ -111,6 +111,11 @@ sign in, pick the workspace, click **Allow**, and the token is written to `.env`
 `127.0.0.1`, the exchange is PKCE-bound to this run, and nothing prints the token. `--no-open` prints the URL instead of opening a browser,
 `--env <file>` picks another file, `--timeout <s>` changes the five-minute wait.
 
+When the browser is on another computer (a cloud sandbox such as Replit, a remote shell), run `login --remote`
+or `setup --remote`. It prints a link that ends on a viaSocket page with a one-time code; run the same command
+with `--code <code>` to finish, within five minutes. The code is useless without the file the first command keeps
+on that machine.
+
 ### The product's MCP server from the command line
 
 Describe the server once in `viasocket.mcp.json` (its name and slug, its login as `none`, `api-key` or
@@ -140,9 +145,10 @@ It reads the three values `setup` wrote and prints a viaSocket connect link for 
 `slack`, `gmail`, `google-sheets`). Open the link and sign in; viaSocket's page says when the app is
 connected. The command sees the new connection and enables the app for that user, reusing it if it is
 already enabled. The link opens in any browser, so this works in a remote shell or a cloud sandbox:
-`--no-open` only prints the link. It works once, for 15 minutes. `--user` is the end user it is for
-(default `me`), the same id your agent tools take. The command waits five minutes (`--timeout <seconds>`)
-and hears of a success only: if the page shows an error, or you cancel, run it again for a new link.
+`--no-open` only prints the link. It works once, until the time the command prints. `--user` is the end user it
+is for (default `me`), the same id your agent tools take. The command waits five minutes (`--timeout <seconds>`)
+and hears of a success only: if the page shows an error, or you cancel, run it again for a new link. When the
+sign-in lands after the command stopped waiting, `connect slack --user me --check` finishes without a new link.
 
 ## Server
 
