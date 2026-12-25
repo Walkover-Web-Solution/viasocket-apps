@@ -493,7 +493,8 @@ export class ViaSocket {
     return serviceId
   }
 
-  private cachedVersions(serviceId: string): Promise<CatalogVersions | null> {
+  /** An app's catalog, read at most once in ten minutes. @internal */
+  cachedVersions(serviceId: string): Promise<CatalogVersions | null> {
     const cached = this.versionsCache.get(serviceId)
     if (cached && Date.now() - cached.at < VERSIONS_TTL_MS) return cached.value
     const value = this.catalog.versions(serviceId)

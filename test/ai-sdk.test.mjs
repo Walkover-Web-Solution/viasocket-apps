@@ -46,7 +46,7 @@ const enabledSlack = { id: 'scriSLACK', status: 'active', service_id: 'rowbu58rc
 test('viasocketTools (AI SDK): a record of tools keyed by name, each with its JSON Schema', async () => {
   const { fetchImpl } = fakeFetch({ flows: [enabledSlack] })
   const viasocket = new ViaSocket({ orgId: 'o', projectId: 'p', secret: 's', fetch: fetchImpl })
-  const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'] })
+  const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], mode: 'direct' })
   assert.deepEqual(Object.keys(tools).sort(), ['slack_list-options', 'slack_send-message'])
   const send = tools['slack_send-message']
   assert.equal(send.description, 'Slack: Send a message.')
@@ -56,7 +56,7 @@ test('viasocketTools (AI SDK): a record of tools keyed by name, each with its JS
 test('viasocketTools (AI SDK): execute runs the action on the script the user enabled', async () => {
   const { fetchImpl, calls } = fakeFetch({ flows: [enabledSlack] })
   const viasocket = new ViaSocket({ orgId: 'o', projectId: 'p', secret: 's', fetch: fetchImpl })
-  const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'] })
+  const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], mode: 'direct' })
   const input = { channel: 'C1', text: 'hi' }
   assert.equal(await tools['slack_send-message'].execute(input, { toolCallId: '1', messages: [] }), '{"ok":true}')
   const run = calls.find((call) => call.url.endsWith('/func/scriSLACK'))
@@ -66,7 +66,7 @@ test('viasocketTools (AI SDK): execute runs the action on the script the user en
 test('viasocketTools (AI SDK): an app the user has not connected is a sentence for the model', async () => {
   const { fetchImpl } = fakeFetch({ flows: [] })
   const viasocket = new ViaSocket({ orgId: 'o', projectId: 'p', secret: 's', fetch: fetchImpl })
-  const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'] })
+  const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], mode: 'direct' })
   assert.match(await tools['slack_send-message'].execute({ channel: 'C1', text: 'hi' }, { toolCallId: '1', messages: [] }), /not connected/)
 })
 
@@ -76,7 +76,7 @@ test('viasocketTools (AI SDK): generateText calls the tool and the action runs f
   if (!MockLanguageModelV4) return t.skip('the generateText check needs ai 7, which the dev dependency installs')
   const { fetchImpl, calls } = fakeFetch({ flows: [enabledSlack] })
   const viasocket = new ViaSocket({ orgId: 'o', projectId: 'p', secret: 's', fetch: fetchImpl })
-  const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'] })
+  const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], mode: 'direct' })
   const usage = {
     inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
     outputTokens: { total: 1, text: 1, reasoning: undefined }

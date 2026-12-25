@@ -341,6 +341,7 @@ export interface CatalogService {
   auth_type: string | null
   /** `false` for an app without sign-in: no connect button, and `'NoAuth'` wherever a call takes an `authId`. */
   requires_auth: boolean
+  category?: string[]
 }
 
 interface CatalogEventBase {
