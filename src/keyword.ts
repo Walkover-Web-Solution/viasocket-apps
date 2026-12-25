@@ -1,4 +1,4 @@
-/** Keyword ranking of actions, shared by `catalog.searchActions` and the agent tools' search. */
+/** Keyword ranking of actions, for the agent tools' search. */
 
 /** What people say → what actions are called. */
 const SYNONYMS: Record<string, string> = {
@@ -14,14 +14,6 @@ const words = (text: string) =>
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word && !STOP.has(word))
-
-/** Whether the query is the action's name, give or take the app's: "send message" and "send slack message" are Slack's "Send Message". */
-export function isNamed(query: string, action: string, app: string): boolean {
-  const asked = new Set(words(query).map(stem))
-  const name = new Set(words(action).map(stem))
-  const either = new Set([...name, ...words(app).map(stem)])
-  return name.size > 0 && [...name].every((word) => asked.has(word)) && [...asked].every((word) => either.has(word))
-}
 
 /** Every item with its score, best match first (BM25, a word of the name counting three times); 0 is no word in common. */
 export function rankByKeyword<T>(query: string, items: T[], textOf: (item: T) => { name: string; description: string }): Array<{ item: T; score: number }> {
