@@ -5,7 +5,7 @@ viasocket.pydantic_ai — the apps a user connected, as Pydantic AI tools.
     from viasocket import ViaSocket
     from viasocket.pydantic_ai import viasocket_toolset
 
-    toolset = viasocket_toolset(viasocket, user="user_123", apps=["slack"], actions={"slack": ["send-message"]})
+    toolset = viasocket_toolset(viasocket, user="user_123", apps=["slack", "notion"])
     agent = Agent("openai:gpt-6-luna", toolsets=[toolset])
 
 Needs `pydantic-ai-slim` 1.0 or later: `pip install "viasocket[pydantic-ai]"`.
@@ -32,11 +32,11 @@ def _tool(t: AgentTool) -> Tool:
     return Tool.from_schema(run, name=t.name, description=t.description, json_schema=t.parameters)
 
 
-def viasocket_tools(viasocket: ViaSocket, user: str, apps: List[str], actions: Optional[Dict[str, List[str]]] = None) -> List[Tool]:
-    """One Pydantic AI tool per chosen action; each runs on the user's own connection to the app."""
-    return [_tool(t) for t in agent_tools(viasocket, user, apps, actions)]
+def viasocket_tools(viasocket: ViaSocket, user: str, apps: List[str], actions: Optional[Dict[str, List[str]]] = None, **options: Any) -> List[Tool]:
+    """The four search tools, or one Pydantic AI tool per chosen action: `mode` and the other options of `agent_tools`."""
+    return [_tool(t) for t in agent_tools(viasocket, user, apps, actions, **options)]
 
 
-def viasocket_toolset(viasocket: ViaSocket, user: str, apps: List[str], actions: Optional[Dict[str, List[str]]] = None) -> FunctionToolset:
+def viasocket_toolset(viasocket: ViaSocket, user: str, apps: List[str], actions: Optional[Dict[str, List[str]]] = None, **options: Any) -> FunctionToolset:
     """The same tools as one toolset: `Agent(..., toolsets=[viasocket_toolset(...)])`."""
-    return FunctionToolset(viasocket_tools(viasocket, user, apps, actions))
+    return FunctionToolset(viasocket_tools(viasocket, user, apps, actions, **options))

@@ -15,6 +15,7 @@ import hashlib
 import hmac
 import json
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -56,7 +57,7 @@ def _urllib_transport(method: str, url: str, headers: Dict[str, str], body: Opti
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as response:
-            return response.status, response.read().decode("utf-8")
+            return response.status, response.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as error:
         return error.code, error.read().decode("utf-8", "replace")
     except (urllib.error.URLError, TimeoutError) as error:
@@ -110,6 +111,9 @@ class ViaSocket:
         self._versions: Dict[str, "tuple[float, Optional[dict]]"] = {}
         self._actions: Dict[str, "tuple[float, dict]"] = {}
         self._automation_tokens: Dict[str, str] = {}
+        # For the search tools: what Decision Maker runs on and whether it is left alone for now; one enable at a time.
+        self._decisions: Dict[str, Dict[str, Any]] = {}
+        self._enable_lock = threading.Lock()
 
     def _request(self, method: str, url: str, body: Any = None, token: Optional[str] = None, timeout: float = REQUEST_TIMEOUT, headers: Optional[Dict[str, str]] = None) -> Any:
         """
@@ -122,7 +126,12 @@ class ViaSocket:
         if token:
             headers["authorization"] = token
         data = None if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
-        status, text = self._transport(method, url, headers, data, timeout)
+        try:
+            status, text = self._transport(method, url, headers, data, timeout)
+        except ViaSocketError:
+            raise
+        except Exception as error:  # noqa: BLE001 - a dropped or cut connection, as whichever HTTP library raises it
+            raise ViaSocketError(f"Request to {_shown_url(url)} failed: {error or type(error).__name__}") from error
         try:
             payload = json.loads(text) if text else None
         except ValueError:
@@ -134,11 +143,12 @@ class ViaSocket:
         )
         if not 200 <= status < 300 or (envelope is not None and envelope["success"] is False):
             raw = payload if isinstance(payload, dict) else {}
-            # A failed action run puts the app's own failure in `errorMsg`; other refusals in `error` or `message`.
-            nested = raw.get("errorMsg") if isinstance(raw.get("errorMsg"), dict) else raw.get("error")
+            # A failed action run puts the app's own failure in `errorMsg`, a sentence or an object; other refusals in `error` or `message`.
+            error, app_error = raw.get("error"), raw.get("errorMsg")
+            said = [raw.get("message"), error.get("message") if isinstance(error, dict) else None]
+            app_said = [app_error.get("message") if isinstance(app_error, dict) else app_error]
             message = (
-                raw.get("message")
-                or (nested.get("message") if isinstance(nested, dict) else None)
+                next((one for one in (said + app_said if envelope is not None else app_said + said) if one), None)
                 or f"viaSocket responded {status} for {method} {_shown_url(url)}"
             )
             raise ViaSocketError(message, status=status, body=payload)
@@ -211,6 +221,11 @@ class ViaSocket:
             }
             for flow in ((data or {}).get("flows") or [])
         ]
+
+    def list_connections(self, unique_identifier: str) -> List[dict]:
+        """The user's connected apps: each `id` is the auth_id, with `service_id`, `connection_label` and `isExpired`."""
+        data = self._request("GET", f"{self.api_base_url}/embed/authentications", token=self.token_for(unique_identifier))
+        return data if isinstance(data, list) else []
 
     def list_actions(self, unique_identifier: str, app: str, type: Optional[str] = None) -> dict:
         """
@@ -451,7 +466,7 @@ class ViaSocket:
         options = (data or {}).get("data") if isinstance(data, dict) else None
         return {"options": options if isinstance(options, list) else [], "offset": (data or {}).get("offset")}
 
-    def run_action(self, script_id: str, action: str, input_data: Optional[dict] = None, version: Optional[str] = None) -> Any:
+    def run_action(self, script_id: str, action: str, input_data: Optional[dict] = None, version: Optional[str] = None, timeout: float = REQUEST_TIMEOUT) -> Any:
         """
         Runs one action on the user's enabled flow and answers what the app returned. `action` is its
         key (`Send_Message`; `version` picks a version, the published one when left out) or a version's
@@ -461,8 +476,8 @@ class ViaSocket:
         body: Dict[str, Any] = {"action_version_id": name} if ROW_ID.match(name) else {"action": name}
         if version is not None and "action" in body:
             body["version"] = version
-        body["inputData"] = input_data or {}
-        return self._request("POST", f"{self.run_base_url}/func/{_required('script_id', script_id)}", body)
+        body["inputData"] = {} if input_data is None else input_data
+        return self._request("POST", f"{self.run_base_url}/func/{_required('script_id', script_id)}", body, timeout=timeout)
 
     def run_code(self, script_id: str, code: str, input_data: Optional[dict] = None, action: Optional[str] = None, version: Optional[str] = None) -> Any:
         """
@@ -470,7 +485,7 @@ class ViaSocket:
         `context.authData`, and `axios`/`fetch` that carry the credentials. Name an `action` and the
         code can call that action's helpers.
         """
-        body: Dict[str, Any] = {"custom_code": _required("code", code), "inputData": input_data or {}}
+        body: Dict[str, Any] = {"custom_code": _required("code", code), "inputData": {} if input_data is None else input_data}
         if action is not None:
             body["action"] = action
         if version is not None:

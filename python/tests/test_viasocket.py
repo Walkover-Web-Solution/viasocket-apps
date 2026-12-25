@@ -258,7 +258,7 @@ def test_agent_tools_run_on_the_script_the_user_enabled_with_their_token():
     assert sent_to(calls, "/embed/services/slack/actions")["headers"]["authorization"] == viasocket.token_for("user_123")
     assert not any("recommend/services" in call["url"] for call in calls)
 
-    assert send.invoke(INPUT) == '{"ok": true}'
+    assert send.invoke(INPUT) == '{"ok":true}'
     assert run_body(calls) == {"action_version_id": "rowver1", "inputData": INPUT}
     flows_call = next(call for call in calls if "/integrations" in call["url"])
     assert flows_call["headers"]["authorization"] == viasocket.token_for("user_123")
@@ -272,7 +272,7 @@ def test_actions_are_named_by_key_id_or_path():
 
 def test_list_options_reads_the_users_account():
     viasocket, calls = make_client([ENABLED_SLACK])
-    _, options = agent_tools(viasocket, "user_123", ["slack"])
+    _, options = agent_tools(viasocket, "user_123", ["slack"], mode="direct")
     assert "paginate" in options.parameters["properties"]
     answer = json.loads(options.invoke({"tool": "slack_send-message", "field": "destination.channel_id", "search": "gen"}))
     assert answer == {"options": OPTIONS, "more": True, "paginate": "page2"}
@@ -285,7 +285,7 @@ def test_list_options_reads_the_users_account():
 
 def test_list_options_falls_back_to_the_old_route_for_an_action_without_a_key():
     viasocket, calls = make_client([ENABLED_SLACK], listing={**LISTING, "actions": []})
-    _, options = agent_tools(viasocket, "user_123", ["slack"])
+    _, options = agent_tools(viasocket, "user_123", ["slack"], mode="direct")
     answer = json.loads(options.invoke({"tool": "slack_send-message", "field": "destination.channel_id", "search": "gen"}))
     assert answer == {"options": OPTIONS, "more": False}
     sent = sent_to(calls, "/embed/list-options/rowver1")["body"]
@@ -294,7 +294,7 @@ def test_list_options_falls_back_to_the_old_route_for_an_action_without_a_key():
 
 def test_an_unconnected_app_is_a_sentence_for_the_model():
     viasocket, _ = make_client([])
-    send, _ = agent_tools(viasocket, "user_123", ["slack"])
+    send, _ = agent_tools(viasocket, "user_123", ["slack"], mode="direct")
     assert "Slack is not connected for this user" in send.invoke(INPUT)
 
 
@@ -309,9 +309,9 @@ def test_langchain_tools():
     from viasocket.langchain import viasocket_tools
 
     viasocket, calls = make_client([ENABLED_SLACK])
-    send, _ = viasocket_tools(viasocket, "user_123", ["slack"])
+    send, _ = viasocket_tools(viasocket, "user_123", ["slack"], mode="direct")
     assert send.name == "slack_send-message"
-    assert send.invoke(INPUT) == '{"ok": true}'
+    assert send.invoke(INPUT) == '{"ok":true}'
     assert run_body(calls)["inputData"] == INPUT
 
 
@@ -320,9 +320,9 @@ def test_llamaindex_tools():
     from viasocket.llamaindex import viasocket_tools
 
     viasocket, calls = make_client([ENABLED_SLACK])
-    send, _ = viasocket_tools(viasocket, "user_123", ["slack"])
+    send, _ = viasocket_tools(viasocket, "user_123", ["slack"], mode="direct")
     assert send.metadata.name == "slack_send-message"
-    assert send.call(**INPUT).content == '{"ok": true}'
+    assert send.call(**INPUT).content == '{"ok":true}'
     # Fields the model left out are not sent; the original keys are.
     assert run_body(calls)["inputData"] == INPUT
 
@@ -334,11 +334,11 @@ def test_openai_agents_tools():
     from viasocket.openai_agents import viasocket_tools
 
     viasocket, calls = make_client([ENABLED_SLACK])
-    send, _ = viasocket_tools(viasocket, "user_123", ["slack"])
+    send, _ = viasocket_tools(viasocket, "user_123", ["slack"], mode="direct")
     assert send.name == "slack_send-message"
     assert send.strict_json_schema is False
     assert send.params_json_schema["required"] == ["text"]
-    assert asyncio.run(send.on_invoke_tool(None, json.dumps(INPUT))) == '{"ok": true}'
+    assert asyncio.run(send.on_invoke_tool(None, json.dumps(INPUT))) == '{"ok":true}'
     assert run_body(calls)["inputData"] == INPUT
 
 
@@ -349,11 +349,11 @@ def test_adk_tools():
     from viasocket.adk import viasocket_tools
 
     viasocket, calls = make_client([ENABLED_SLACK])
-    send, _ = viasocket_tools(viasocket, "user_123", ["slack"])
+    send, _ = viasocket_tools(viasocket, "user_123", ["slack"], mode="direct")
     declaration = send._get_declaration()
     assert declaration.name == "slack_send-message"
     assert declaration.parameters_json_schema["required"] == ["text"]
-    assert asyncio.run(send.run_async(args=INPUT, tool_context=None)) == '{"ok": true}'
+    assert asyncio.run(send.run_async(args=INPUT, tool_context=None)) == '{"ok":true}'
     assert run_body(calls)["inputData"] == INPUT
 
 
@@ -362,11 +362,11 @@ def test_haystack_tools():
     from viasocket.haystack import viasocket_toolset
 
     viasocket, calls = make_client([ENABLED_SLACK])
-    toolset = viasocket_toolset(viasocket, "user_123", ["slack"])
+    toolset = viasocket_toolset(viasocket, "user_123", ["slack"], mode="direct")
     send = next(iter(toolset))
     assert send.name == "slack_send-message"
     assert send.parameters["required"] == ["text"]
-    assert send.invoke(**INPUT) == '{"ok": true}'
+    assert send.invoke(**INPUT) == '{"ok":true}'
     assert run_body(calls)["inputData"] == INPUT
 
 
@@ -388,8 +388,8 @@ def test_pydantic_ai_tools():
             return ModelResponse(parts=[ToolCallPart("slack_send-message", INPUT)])
         return ModelResponse(parts=[TextPart(messages[-1].parts[0].content)])
 
-    agent = Agent(FunctionModel(model), toolsets=[viasocket_toolset(viasocket, "user_123", ["slack"])])
-    assert agent.run_sync("post it").output == '{"ok": true}'
+    agent = Agent(FunctionModel(model), toolsets=[viasocket_toolset(viasocket, "user_123", ["slack"], mode="direct")])
+    assert agent.run_sync("post it").output == '{"ok":true}'
     assert seen["schema"]["required"] == ["text"]
     assert run_body(calls)["inputData"] == INPUT
 
@@ -399,9 +399,9 @@ def test_crewai_tools():
     from viasocket.crewai import viasocket_tools
 
     viasocket, calls = make_client([ENABLED_SLACK])
-    send, _ = viasocket_tools(viasocket, "user_123", ["slack"])
+    send, _ = viasocket_tools(viasocket, "user_123", ["slack"], mode="direct")
     assert send.name == "slack_send-message"
-    assert send.run(**INPUT) == '{"ok": true}'
+    assert send.run(**INPUT) == '{"ok":true}'
     assert run_body(calls)["inputData"] == INPUT
 
 

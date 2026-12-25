@@ -4,7 +4,7 @@ viasocket.adk — the apps a user connected, as Google ADK tools.
     from viasocket import ViaSocket
     from viasocket.adk import viasocket_tools
 
-    tools = viasocket_tools(viasocket, user="user_123", apps=["slack"], actions={"slack": ["send-message"]})
+    tools = viasocket_tools(viasocket, user="user_123", apps=["slack", "notion"])
     root_agent = Agent(model="gemini-flash-latest", name="ops_agent", instruction="...", tools=tools)
 
 Needs `google-adk` 1.10 or later: `pip install "viasocket[adk]"`.
@@ -37,6 +37,6 @@ class ViaSocketTool(BaseTool):
         return await asyncio.to_thread(self._tool.invoke, args or {})
 
 
-def viasocket_tools(viasocket: ViaSocket, user: str, apps: List[str], actions: Optional[Dict[str, List[str]]] = None) -> List[ViaSocketTool]:
-    """One ADK tool per chosen action; each runs on the user's own connection to the app."""
-    return [ViaSocketTool(t) for t in agent_tools(viasocket, user, apps, actions)]
+def viasocket_tools(viasocket: ViaSocket, user: str, apps: List[str], actions: Optional[Dict[str, List[str]]] = None, **options: Any) -> List[ViaSocketTool]:
+    """The four search tools, or one ADK tool per chosen action: `mode` and the other options of `agent_tools`."""
+    return [ViaSocketTool(t) for t in agent_tools(viasocket, user, apps, actions, **options)]
