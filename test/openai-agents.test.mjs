@@ -46,7 +46,7 @@ const enabledSlack = { id: 'scriSLACK', status: 'active', service_id: 'rowbu58rc
 test('viasocketTools (OpenAI Agents): function tools with the JSON Schema, not strict', async () => {
   const { fetchImpl } = fakeFetch({ flows: [enabledSlack] })
   const viasocket = new ViaSocket({ orgId: 'o', projectId: 'p', secret: 's', fetch: fetchImpl })
-  const [send, options] = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'] })
+  const [send, options] = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], mode: 'direct' })
   // The SDK turns '-' into '_' in names; the id field names the list-options tool the same way.
   assert.deepEqual([send.name, options.name], ['slack_send_message', 'slack_list_options'])
   assert.equal(send.type, 'function')
@@ -61,7 +61,7 @@ test('viasocketTools (OpenAI Agents): function tools with the JSON Schema, not s
 test('viasocketTools (OpenAI Agents): invoke runs the action on the script the user enabled', async () => {
   const { fetchImpl, calls } = fakeFetch({ flows: [enabledSlack] })
   const viasocket = new ViaSocket({ orgId: 'o', projectId: 'p', secret: 's', fetch: fetchImpl })
-  const [send] = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'] })
+  const [send] = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], mode: 'direct' })
   const input = { channel: 'C1', text: 'hi' }
   assert.equal(await send.invoke({}, JSON.stringify(input)), '{"ok":true}')
   const run = calls.find((call) => call.url.endsWith('/func/scriSLACK'))
@@ -71,6 +71,6 @@ test('viasocketTools (OpenAI Agents): invoke runs the action on the script the u
 test('viasocketTools (OpenAI Agents): an app the user has not connected is a sentence for the model', async () => {
   const { fetchImpl } = fakeFetch({ flows: [] })
   const viasocket = new ViaSocket({ orgId: 'o', projectId: 'p', secret: 's', fetch: fetchImpl })
-  const [send] = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'] })
+  const [send] = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], mode: 'direct' })
   assert.match(await send.invoke({}, JSON.stringify({ channel: 'C1', text: 'hi' })), /not connected/)
 })

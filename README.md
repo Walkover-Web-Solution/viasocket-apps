@@ -331,10 +331,10 @@ The whole contract — tools, JSON answers, the websocket path and what arrives 
 
 ## Agent tools
 
-Your own AI agent acting in the apps each user connected: every action of an app is a tool, run on
-that user's own connection. Slack's Send Message, Google Sheets' Add New Row, HubSpot's Create Deal —
+Your own AI agent acting in the apps each user connected: four tools that find, connect and run any
+action of those apps, on that user's own connection. Slack's Send Message, Google Sheets' Add New Row, HubSpot's Create Deal —
 any of 2,300+ apps, no connector code and no OAuth on your side. The tools are plain JSON Schema, so
-any agent framework takes them; LangChain and the Vercel AI SDK have ready wrappers.
+any agent framework takes them; LangChain, the Vercel AI SDK and the OpenAI Agents SDK have ready wrappers.
 
 **Example projects** you can run and fork: a [Next.js chat app on the Vercel AI SDK](https://github.com/amgaurav5/viasocket-examples/tree/main/nextjs-ai-sdk-chat)
 (with a Deploy to Vercel button), a [LangChain meeting-notes agent](https://github.com/amgaurav5/viasocket-examples/tree/main/langchain-meeting-notes),
@@ -355,6 +355,47 @@ No frontend needed: you are the end user, and the terminal connects your own Sla
 4. **Run an agent** with `user: 'me'` and `apps: ['slack']`, as below. Ask it to post in a channel.
 
 In your product, step 3 is the [connect popup](#browser) your users click, and `user` is each user's own id.
+
+### The four tools
+
+However many apps you list, the model gets four tools. Ten large apps have about 250 actions, whose definitions
+fill the model's context before the user has said a word; here it reads only the ones a task needs.
+
+| Tool | What it does |
+| --- | --- |
+| `viasocket_search_actions` | finds actions by what they do: the best three with their input schemas, and the ids of the others |
+| `viasocket_connect_app` | tells whether the user has connected an app; when not, gives the link they connect it by |
+| `viasocket_list_options` | lists the values of a field that holds an id (a channel, a sheet), from the user's own account |
+| `viasocket_run_action` | checks the input and runs one action |
+
+- **`apps` and `actions` are the limit**: nothing outside them is found, listed or run. The model never sees a
+  `script_id` or an `auth_id`.
+- **The user can connect an app in the chat**: the agent shows the link, and the next call works. A user with one
+  connection to the app has it enabled on the first run; with several, the agent asks which account.
+- **How search picks an action** is `searchStrategy`:
+  - `'jev'` (default): Jev, a decision model, through viaSocket's built-in Decision Maker action, with nothing to set
+    up. It reads the search query and uses viaSocket credits: about 0.001 per search over 250 actions. A search takes 1 to 4
+    seconds. When Jev does not answer within 15, or viaSocket's rate limit is reached, keywords decide. Each user's
+    searches run on a flow of their own, under the user id `viasocket-tools-search-<user>`.
+  - `'keywords'`: the words in common, on your own server: no model, credits or wait. In our test of 92 requests over
+    ten apps the right action came first 57 times (Jev: 91), and with other wording less often. The answer then lists the
+    other actions of every app, or names the apps when the list is long, so the agent can find it with a second search call.
+  - `async (query, candidates) => ids`: your own ranking.
+- **An error from the app** (a wrong channel, a missing permission) comes back to the model as text, not as an
+  exception, so one bad call does not end the run. When no answer came back at all, the text says the action may have run,
+  so the agent checks before running it again.
+- **Approvals**: `approve: async ({ action, input }) => true` is asked before every action runs, in any framework.
+  Answer `false`, or a sentence for the model, and it does not run. `action` is `slack/Send_Message`. A framework's own
+  approval rules see one tool, `viasocket_run_action`: have them read its `action` argument, not the tool's name.
+
+**One tool per action instead.** For a few actions you know in advance, name them and each is its own tool, with no
+search step: `actions: { slack: ['send-message'] }`. Name them by key (`Send_Message`, as `user.listActions` lists
+them), by `action_id` or by path. The tools are `<app>_<action>` (`slack_send-message`), and an app with fields that
+hold an id also gets `<app>_list-options`. `mode: 'direct'` or `mode: 'search'` sets it whatever `actions` says.
+
+An empty list allows nothing: `actions: { slack: [] }`. Leave an app out of `actions` to allow every action it has.
+
+> **Coming from 0.26 or earlier?** Without `actions`, you got one tool per action. Add `mode: 'direct'` to keep that.
 
 ### LangChain
 
@@ -377,29 +418,14 @@ const viasocket = new ViaSocket({
 
 const tools = await viasocketTools(viasocket, {
   user: 'user_123', // the uniqueIdentifier the user connected their apps under
-  apps: ['slack', 'google-sheets'],
-  actions: { slack: ['send-message'], 'google-sheets': ['add-new-row-to-sheet', 'lookup-spreadsheet-rows'] }
+  apps: ['slack', 'google-sheets']
 })
 
 const agent = createAgent({ model: 'anthropic:claude-sonnet-5-5', tools })
 await agent.invoke({ messages: [{ role: 'user', content: 'Post our Q3 numbers in #finance' }] })
 ```
 
-- **The user connects the app first**, in your product, through the [connect popup](#browser) and
-  `user.enable()` — or, while you try it, `npx viasocket-apps connect slack --user <id>`. A tool for an
-  app they have not connected answers the model "Slack is not connected for this user", so the agent
-  can ask them to; it starts working on the next call after they do.
-- **Pick the actions.** An app left out of `actions` gives every published action as a tool — fine for
-  a small app, too many for a large one (Notion has 57). Actions are named by their key as the app's page
-  and `user.listActions` list them (`Send_Message`), by `action_id`, or by their path (`send-message`).
-- **Tool names** are `<app>_<action>` (`slack_send-message`); the input schema is built from the
-  action's form, so the model sees the same fields, choices and help text a person would.
-- **Fields that hold an id** (a channel, a spreadsheet) come from the user's own account. Each app with such
-  a field also gets a `<app>_list-options` tool, and the field's description names it with the exact field
-  key, so the model lists the real values (on the user's connection) instead of guessing an id. The tool
-  searches (`search`) and pages (`paginate`) a long list, the same way the field does in viaSocket's own builder.
-- An error from the app (a wrong channel, a missing permission) comes back to the model as text, not
-  as an exception, so one bad call does not end the run.
+What the agent gets, and how to change it: [The four tools](#the-four-tools).
 
 Needs `@langchain/core` 0.3 or later.
 
@@ -426,8 +452,7 @@ const viasocket = new ViaSocket({
 
 const tools = await viasocketTools(viasocket, {
   user: 'user_123', // the uniqueIdentifier the user connected their apps under
-  apps: ['slack', 'google-sheets'],
-  actions: { slack: ['send-message'], 'google-sheets': ['add-new-row-to-sheet', 'lookup-spreadsheet-rows'] }
+  apps: ['slack', 'google-sheets']
 })
 
 const { text } = await generateText({
@@ -438,8 +463,6 @@ const { text } = await generateText({
 })
 ```
 
-Everything listed under [LangChain](#langchain) holds here too: the user connects the app first, pick
-the actions, `<app>_list-options` fills id fields, and an app's error comes back to the model as text.
 Needs `ai` 5 or later.
 
 ### Mastra
@@ -462,7 +485,7 @@ const agent = new Agent({
   name: 'Ops agent',
   instructions: 'Keep the team updated in Slack.',
   model: 'openai/gpt-6-luna',
-  tools: await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], actions: { slack: ['send-message'] } })
+  tools: await viasocketTools(viasocket, { user: 'user_123', apps: ['slack', 'google-sheets'] })
 })
 ```
 
@@ -488,13 +511,13 @@ const viasocket = new ViaSocket({
 const agent = new Agent({
   name: 'Ops agent',
   instructions: 'Keep the team updated in Slack.',
-  tools: await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], actions: { slack: ['send-message'] } })
+  tools: await viasocketTools(viasocket, { user: 'user_123', apps: ['slack', 'google-sheets'] })
 })
 const result = await run(agent, 'Post our Q3 numbers in #finance')
 ```
 
-The SDK turns `-` in a tool name into `_`, so the tools are called `slack_send_message` and `slack_list_options`; an
-id field's description names the list-options tool the same way. The tools are not strict: an action's form has
+In `direct` mode the SDK turns `-` in a tool name into `_` (`slack_send_message`, `slack_list_options`); an id
+field's description names the list-options tool the same way. The tools are not strict: an action's form has
 optional fields and open objects. Needs `@openai/agents` 0.1 or later. Python: `viasocket.openai_agents`.
 
 ### Python
@@ -510,7 +533,7 @@ pip install "viasocket[langchain]"     # or [crewai], [llamaindex], [adk], [open
 from viasocket import ViaSocket
 from viasocket.langchain import viasocket_tools
 
-tools = viasocket_tools(viasocket, user="user_123", apps=["slack"], actions={"slack": ["send-message"]})
+tools = viasocket_tools(viasocket, user="user_123", apps=["slack", "google-sheets"])
 ```
 
 Its README: [python/README.md](python/README.md).
@@ -530,7 +553,7 @@ const tools = (await agentTools(viasocket, { user: 'user_123', apps: ['slack'] }
 )
 ```
 
-The same list, `<app>_list-options` included, works with Mastra, the Claude Agent SDK or a plain
+The same list works with Mastra, the Claude Agent SDK or a plain
 tool-calling loop.
 
 ## MCP servers your users make

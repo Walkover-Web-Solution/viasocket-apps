@@ -6,7 +6,7 @@
  *   import { Agent, run } from '@openai/agents'
  *
  *   const viasocket = new ViaSocket({ orgId, projectId, secret: process.env.VIASOCKET_EMBED_SECRET })
- *   const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], actions: { slack: ['send-message'] } })
+ *   const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack', 'notion'] })
  *   const result = await run(new Agent({ name: 'Ops', instructions, tools }), 'Post our Q3 numbers in #finance')
  *
  * Needs `@openai/agents` 0.1 or later, which the app already has; nothing else is pulled in.
@@ -18,10 +18,10 @@ import { agentTools } from './agent-tools.js'
 import type { AgentToolsOptions } from './agent-tools.js'
 import type { ViaSocket } from './client.js'
 
-export type { AgentToolsOptions } from './agent-tools.js'
+export type { AgentToolsOptions, SearchCandidate, SearchStrategy } from './agent-tools.js'
 
 /**
- * One OpenAI Agents SDK function tool per chosen action; each runs on the user's own connection.
+ * The four search tools, or one OpenAI Agents SDK function tool per chosen action (`options.mode`); each runs on the user's own connection.
  * The SDK turns `-` in a tool name into `_` (`slack_send-message` is called `slack_send_message`),
  * so the list-options tool's name is rewritten the same way where id fields name it. The `tool`
  * values it takes stay as they are: they name actions, not tools.

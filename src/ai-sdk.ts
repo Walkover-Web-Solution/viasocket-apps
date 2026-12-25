@@ -6,7 +6,7 @@
  *   import { generateText, stepCountIs } from 'ai'
  *
  *   const viasocket = new ViaSocket({ orgId, projectId, secret: process.env.VIASOCKET_EMBED_SECRET })
- *   const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], actions: { slack: ['send-message'] } })
+ *   const tools = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack', 'notion'] })
  *   const { text } = await generateText({ model, tools, stopWhen: stepCountIs(5), prompt })
  *
  * Needs `ai` 5 or later, which the app already has; nothing else is pulled in.
@@ -18,10 +18,10 @@ import { agentTools } from './agent-tools.js'
 import type { AgentToolsOptions } from './agent-tools.js'
 import type { ViaSocket } from './client.js'
 
-export type { AgentToolsOptions } from './agent-tools.js'
+export type { AgentToolsOptions, SearchCandidate, SearchStrategy } from './agent-tools.js'
 
 /**
- * One AI SDK tool per chosen action, keyed by its name as `generateText` and `streamText` take
+ * The four search tools, or one AI SDK tool per chosen action (`options.mode`), keyed by its name as `generateText` and `streamText` take
  * them; each runs on the user's own connection to the app.
  */
 export async function viasocketTools(viasocket: ViaSocket, options: AgentToolsOptions): Promise<Record<string, Tool>> {

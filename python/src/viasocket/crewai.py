@@ -4,7 +4,7 @@ viasocket.crewai — the apps a user connected, as CrewAI tools.
     from viasocket import ViaSocket
     from viasocket.crewai import viasocket_tools
 
-    tools = viasocket_tools(viasocket, user="user_123", apps=["slack"], actions={"slack": ["send-message"]})
+    tools = viasocket_tools(viasocket, user="user_123", apps=["slack", "notion"])
     agent = Agent(role="Ops assistant", goal="...", backstory="...", tools=tools)
 
 Needs `crewai`: `pip install "viasocket[crewai]"`.
@@ -34,9 +34,9 @@ class ViaSocketTool(BaseTool):
         return self.invoke(to_plain(kwargs))
 
 
-def viasocket_tools(viasocket: ViaSocket, user: str, apps: List[str], actions: Optional[Dict[str, List[str]]] = None) -> List[ViaSocketTool]:
-    """One CrewAI tool per chosen action; each runs on the user's own connection to the app."""
+def viasocket_tools(viasocket: ViaSocket, user: str, apps: List[str], actions: Optional[Dict[str, List[str]]] = None, **options: Any) -> List[ViaSocketTool]:
+    """The four search tools, or one CrewAI tool per chosen action: `mode` and the other options of `agent_tools`."""
     return [
         ViaSocketTool(name=t.name, description=t.description, args_schema=model_from_schema(t.name, t.parameters), invoke=t.invoke)
-        for t in agent_tools(viasocket, user, apps, actions)
+        for t in agent_tools(viasocket, user, apps, actions, **options)
     ]

@@ -43,14 +43,16 @@ export async function request<T = unknown>(options: RequestOptions): Promise<Env
   if (options.token) headers.authorization = options.token
 
   let response: Response
+  let text: string
   try {
     response = await options.fetchImpl(options.url, { method: options.method, headers, body: options.body, signal: options.signal })
+    // Inside the try: a connection can also drop while the body is read.
+    text = await response.text()
   } catch (error) {
     if ((error as Error)?.name === 'TimeoutError' || (error as Error)?.name === 'AbortError') throw error
     throw new ViaSocketError(`Request to ${shownUrl(options.url)} failed: ${(error as Error)?.message || 'network error'}`, { status: null })
   }
 
-  const text = await response.text()
   let payload: unknown = null
   try {
     payload = text ? JSON.parse(text) : null

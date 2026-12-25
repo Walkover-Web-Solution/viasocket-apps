@@ -111,7 +111,7 @@ test('viasocketTools: one tool per action, run on the script the user enabled', 
 test('viasocketTools: an app the user has not connected is a sentence for the model, not a throw', async () => {
   const { fetchImpl } = fakeFetch({ flows: [] })
   const viasocket = new ViaSocket({ orgId: 'o', projectId: 'p', secret: 's', fetch: fetchImpl })
-  const [send] = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'] })
+  const [send] = await viasocketTools(viasocket, { user: 'user_123', apps: ['slack'], mode: 'direct' })
   assert.match(await send.invoke({ text: 'hi' }), /Slack is not connected for this user/)
 })
 

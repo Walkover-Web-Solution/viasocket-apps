@@ -63,7 +63,6 @@ tools = viasocket_tools(
     viasocket,
     user="user_123",  # the unique identifier the user connected their apps under
     apps=["slack", "google-sheets"],
-    actions={"slack": ["send-message"], "google-sheets": ["add-new-row-to-sheet", "lookup-spreadsheet-rows"]},
 )
 
 agent = create_agent("anthropic:claude-sonnet-5-5", tools)
@@ -80,7 +79,7 @@ agent = Agent(
     role="Operations assistant",
     goal="Keep the team updated in Slack",
     backstory="You post updates where the team reads them.",
-    tools=viasocket_tools(viasocket, user="user_123", apps=["slack"], actions={"slack": ["send-message"]}),
+    tools=viasocket_tools(viasocket, user="user_123", apps=["slack", "google-sheets"]),
 )
 ```
 
@@ -91,7 +90,7 @@ from llama_index.core.agent.workflow import FunctionAgent
 from viasocket.llamaindex import viasocket_tools
 
 agent = FunctionAgent(
-    tools=viasocket_tools(viasocket, user="user_123", apps=["slack"], actions={"slack": ["send-message"]}),
+    tools=viasocket_tools(viasocket, user="user_123", apps=["slack", "google-sheets"]),
     llm=llm,
 )
 ```
@@ -106,11 +105,11 @@ root_agent = Agent(
     model="gemini-flash-latest",
     name="ops_agent",
     instruction="Keep the team updated in Slack.",
-    tools=viasocket_tools(viasocket, user="user_123", apps=["slack"], actions={"slack": ["send-message"]}),
+    tools=viasocket_tools(viasocket, user="user_123", apps=["slack", "google-sheets"]),
 )
 ```
 
-Each tool hands the model the action's JSON Schema as its declaration and runs the call off the event loop.
+Each tool hands the model its JSON Schema as its declaration and runs the call off the event loop.
 
 ## OpenAI Agents SDK
 
@@ -121,12 +120,12 @@ from viasocket.openai_agents import viasocket_tools
 agent = Agent(
     name="Ops agent",
     instructions="Keep the team updated in Slack.",
-    tools=viasocket_tools(viasocket, user="user_123", apps=["slack"], actions={"slack": ["send-message"]}),
+    tools=viasocket_tools(viasocket, user="user_123", apps=["slack", "google-sheets"]),
 )
 result = Runner.run_sync(agent, "Post our Q3 numbers in #finance")
 ```
 
-The tools are function tools with the action's JSON Schema, not strict (an action's form has optional fields), and
+The tools are function tools with a JSON Schema, not strict (an action's form has optional fields), and
 each call runs off the event loop.
 
 ## Haystack
@@ -140,12 +139,12 @@ from viasocket.haystack import viasocket_toolset
 agent = Agent(
     chat_generator=OpenAIChatGenerator(model="gpt-6-luna"),
     system_prompt="Keep the team updated in Slack.",
-    tools=viasocket_toolset(viasocket, user="user_123", apps=["slack"], actions={"slack": ["send-message"]}),
+    tools=viasocket_toolset(viasocket, user="user_123", apps=["slack", "google-sheets"]),
 )
 result = agent.run(messages=[ChatMessage.from_user("Post our Q3 numbers in #finance")])
 ```
 
-Each tool is a Haystack `Tool` with the action's JSON Schema; `viasocket_tools` gives the same tools as a list.
+Each tool is a Haystack `Tool` with its JSON Schema; `viasocket_tools` gives the same tools as a list.
 
 ## Pydantic AI
 
@@ -156,33 +155,50 @@ from viasocket.pydantic_ai import viasocket_toolset
 agent = Agent(
     "openai:gpt-6-luna",
     instructions="Keep the team updated in Slack.",
-    toolsets=[viasocket_toolset(viasocket, user="user_123", apps=["slack"], actions={"slack": ["send-message"]})],
+    toolsets=[viasocket_toolset(viasocket, user="user_123", apps=["slack", "google-sheets"])],
 )
 result = agent.run_sync("Post our Q3 numbers in #finance")
 ```
 
-The toolset holds one tool per action with the action's JSON Schema, which Pydantic AI checks the arguments against;
+Each tool of the toolset has its JSON Schema, which Pydantic AI checks the arguments against;
 each call runs off the event loop.
 
 ## How the tools behave
 
-- **The user connects the app first**, in your product, through viaSocket's connect popup (see the
-  [`viasocket-apps` README](https://github.com/Walkover-Web-Solution/viasocket-apps#browser)). A tool for
-  an app they have not connected answers the model "Slack is not connected for this user", so the agent
-  can ask them to; it starts working on the next call after they do.
-- **Pick the actions.** An app left out of `actions` gives every published action as a tool — fine for a
-  small app, too many for a large one (Notion has 57). Actions are named by their key (`Send_Message`,
-  any case), by `action_id`, or by their path on the app's page (`send-message`).
-- **Tool names** are `<app>_<action>` (`slack_send-message`); the input schema is built from the action's
-  form, so the model sees the same fields, choices and help text a person would.
-- **Fields that hold an id** (a channel, a spreadsheet) come from the user's own account. Each app with
-  such a field also gets a `<app>_list-options` tool, which lists the real values on the user's connection,
-  narrows a long list with `search` and pages it with `paginate` when it answers `"more": true`.
+However many apps you list, the model gets four tools: `viasocket_search_actions` finds actions by what they do and
+gives their input schemas, `viasocket_connect_app` gives the link the user connects an app by,
+`viasocket_list_options` lists the values of a field that holds an id, and `viasocket_run_action` runs one action.
+
+- **`apps` and `actions` are the limit**: nothing outside them is found, listed or run. The model never sees a
+  script_id or an auth_id.
+- **The user can connect an app in the chat**: the agent shows the link, and the next call works.
+- **How search picks an action** is `search_strategy`:
+  - `'jev'` (default): Jev, a decision model, through viaSocket's built-in Decision Maker action, with nothing to set
+    up. It reads the search query and uses viaSocket credits: about 0.001 per search over 250 actions. A search takes 1 to 4
+    seconds. When Jev does not answer within 15, or viaSocket's rate limit is reached, keywords decide. Each user's
+    searches run on a flow of their own, under the user id `viasocket-tools-search-<user>`.
+  - `'keywords'`: the words in common, on your own server: no model, credits or wait. In our test of 92 requests over
+    ten apps the right action came first 57 times (Jev: 91), and with other wording less often. The answer then lists the
+    other actions of every app, or names the apps when the list is long, so the agent can find it with a second search call.
+  - `lambda query, candidates: ids`: your own ranking.
+
+  This and `approve` are plain functions: an `async def` one is refused when the tools are made.
+- **Approvals**: `approve=lambda action, input: True` is asked before every action runs, in any framework. Answer
+  `False`, or a sentence for the model, and it does not run. `action` is `slack/Send_Message`. A framework's own approval
+  rules see one tool, `viasocket_run_action`: have them read its `action` argument, not the tool's name.
 - An error from the app comes back to the model as text, not as an exception, so one bad call does not
-  end the run.
+  end the run. When no answer came back at all, the text says the action may have run, so the agent checks before running
+  it again.
+- **One tool per action instead**: name the actions, `actions={"slack": ["send-message"]}`, by key (`Send_Message`, any
+  case), by `action_id` or by path. The tools are `<app>_<action>`, and an app with fields that hold an id also gets
+  `<app>_list-options`. `mode="direct"` or `mode="search"` sets it whatever `actions` says.
+
+**Coming from 0.5 or earlier?** Without `actions`, you got one tool per action. Add `mode="direct"` to keep that.
+An empty list now allows nothing (`actions={"slack": []}` used to allow every action): leave the app out of `actions` for
+all of them. Results are compact JSON, `{"ok":true}` and not `{"ok": true}`.
 
 The same tools without a framework — a name, a description, a JSON Schema and `invoke` — are
-`viasocket.agent_tools(viasocket, user, apps, actions)`.
+`viasocket.agent_tools(viasocket, user, apps, actions, mode, search_strategy, approve)`.
 
 ## Calls without a framework
 
