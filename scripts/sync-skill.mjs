@@ -451,7 +451,10 @@ const PLUGIN_EDITS = {
       [/^\*\*The package\*\* is the least code\..*$/, ''],
       [/^- \*\*Node\.js:\*\* `viasocket-apps`.*$/, ''],
       [/^- \*\*Python:\*\* `viasocket` on PyPI.*$/, ''],
-      [/ For an app you leave out of `actions`, the package makes a tool of every published action, waiting ones included\. So name that app's actions\./, ''],
+      [
+        / (?:With one tool per action, for|For) an app you leave out of `actions`, the package makes a tool of every published action, waiting ones included\. So name that app's actions\.(?: The package's search never finds a waiting action unless `actions` names it\.)?/,
+        '',
+      ],
       [
         /^\*\*By hand\*\*, as below: for any other language, to choose which fields the model fills, to fix a value the user chose once \(a pipeline, a channel\), or to pin a version\. /,
         '**The steps.** ',
