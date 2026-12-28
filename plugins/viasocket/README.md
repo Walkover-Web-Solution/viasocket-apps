@@ -41,10 +41,13 @@ happens during a task is listed here in full.
   viaSocket's own API. The tools act only on your viaSocket account.
 - Tools that change something (create or save a flow, write to the viaSocket API) are marked as write tools, so
   Claude can ask you before it uses them.
-- Three tools can send the viaSocket team a report: `send_feedback_to_viasocket`, `report_feedback` (a problem met
-  while building) and `report_published` (a plug you just published, so viaSocket can review it). The skill tells
-  Claude to use them only when you ask for a report to be sent. A report holds the text Claude writes; it is not
-  meant to hold secrets, tokens or your private data.
+- `run_action` runs one action of an app, once, on an account you connected to viaSocket. Depending on the action it
+  can send a message or an email, publish content, or create, change or delete records in that app.
+- `call_any_api_of_viasocket` sends POST, PUT, PATCH and DELETE requests to viaSocket's own API, so it can create,
+  change or delete flows, connections, plugs and other items in your organisation. It reaches no other address.
+- `publish_plug` makes a plug's drafts live, and `save_action_version_notes` replaces the AI notes of one action
+  version.
+- No tool sends the viaSocket team a report, and no tool makes a payment.
 - `get_viasocket_embed_secret` writes your organisation's embed signing secret to your project's `.env` in
   encrypted form. The secret is not shown in the conversation.
 
