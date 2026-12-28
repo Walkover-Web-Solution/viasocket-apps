@@ -70,7 +70,8 @@ PickerHint = Callable[[str], str]
 def _field_schema(block: dict, key: str, steps: dict, blocks: dict, hint: PickerHint) -> Optional[JsonSchema]:
     kind = block.get("type")
     picker = lambda: hint(block.get("key") or key)  # noqa: E731
-    if kind in ("string", "markdown", "aifield", "date"):
+    # "html" is a rich-text body (Gmail's messageBody): sent as the string the field holds.
+    if kind in ("string", "markdown", "html", "aifield", "date"):
         return {"type": "string", "description": _describe(block, None)}
     if kind == "number":
         return {"type": "number", "description": _describe(block, None)}

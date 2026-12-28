@@ -482,3 +482,10 @@ def test_automations_use_the_users_own_token_from_register_and_the_routes():
     with pytest.raises(ViaSocketError) as refused:
         viasocket.set_trigger("user_123", "scriOther0000", {"triggerType": "webhook"})
     assert refused.value.status == 403
+
+
+def test_an_html_field_is_a_string_the_model_can_fill():
+    from viasocket._agent_tools import _field_schema
+
+    block = {"key": "messageBody", "type": "html", "label": "Body", "required": True}
+    assert _field_schema(block, "messageBody", {}, {}, lambda field: "") == {"type": "string", "description": "Body"}
