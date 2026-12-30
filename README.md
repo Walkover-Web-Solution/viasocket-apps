@@ -139,6 +139,7 @@ To try the [agent tools](#agent-tools) before your product has a connect button:
 
 ```sh
 npx viasocket-apps connect slack --user me
+npx viasocket-apps connect slack --user me --actions row1jrbor   # only the actions you need, by action_id
 ```
 
 It reads the three values `setup` wrote and prints a viaSocket connect link for that app (by its slug:

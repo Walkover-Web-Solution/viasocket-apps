@@ -7,7 +7,7 @@
  *   npx -y viasocket-apps setup [--env .env] [--project <id> | --new] [--name <title>] [--no-open] [--timeout 300]
  *   npx -y viasocket-apps mcp [--file viasocket.mcp.json] [--ids viasocket.mcp.ids.json] [--call <tool> --args <json> --token <t>]
  *   npx -y viasocket-apps <login | setup> --remote, then the same command with --code <code>
- *   npx -y viasocket-apps connect <app> [--user <id>] [--env .env] [--no-open] [--timeout 300] [--check]
+ *   npx -y viasocket-apps connect <app> [--user <id>] [--actions <id,id>] [--env .env] [--no-open] [--timeout 300] [--check]
  *   npx -y viasocket-apps oauth-app <app> [--id-env <NAME> --secret-env <NAME>] [--remove] [--env .env]
  *   npx -y viasocket-apps check [folder or file ...]
  *
@@ -108,6 +108,8 @@ function usage(code) {
       '  --secret-env <NAME>  oauth-app: the env variable that holds the client secret',
       "  --remove          oauth-app: go back to viaSocket's OAuth app for <app>",
       '  --user <id>       connect: the end user it is for, as your agent tools name them (default me)',
+      '  --actions <ids>   connect: the action_ids the product needs, with commas; the page then lists only these and',
+      '                    asks the app for their access, not for every action of the app',
       '  --file <file>     mcp: the definition (default viasocket.mcp.json)',
       '  --ids <file>      mcp: where the ids of what it made are kept (default viasocket.mcp.ids.json)',
       '  --call <tool>     mcp: after the sync, call this tool on the URL with --args <json> and, on a login server, --token <t>',
@@ -146,6 +148,7 @@ function parseArgs(argv) {
     token: '',
     app: '',
     user: 'me',
+    actions: [],
     idEnv: '',
     secretEnv: '',
     remove: false,
@@ -170,6 +173,11 @@ function parseArgs(argv) {
     else if (arg === '--code') options.code = next()
     else if (arg === '--check') options.check = true
     else if (arg === '--user') options.user = next()
+    else if (arg === '--actions')
+      options.actions = next()
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean)
     else if (arg === '--env') options.env = next()
     else if (arg === '--file') options.file = next()
     else if (arg === '--ids') options.ids = next()
@@ -1243,7 +1251,8 @@ async function connectCommand(options, envFile) {
   let before, link
   try {
     before = await connectionsOf(token, serviceId)
-    if (!options.check) link = await embedApi(token, 'POST', '/embed/connect-link', JSON.stringify({ app: options.app }))
+    const wanted = { app: options.app, ...(options.actions.length ? { actions: options.actions } : {}) }
+    if (!options.check) link = await embedApi(token, 'POST', '/embed/connect-link', JSON.stringify(wanted))
   } catch (error) {
     console.error(error.message)
     process.exitCode = 1
