@@ -406,6 +406,54 @@ test('check runs the checker beside the command over the given folder, and exits
   rmSync(dir, { recursive: true, force: true })
 })
 
+test('check reads a version number beside an action id as a number, not as a call for the version id', async (t) => {
+  const catalog = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(
+      JSON.stringify({
+        service: {
+          service_id: 'rowbu58rc',
+          rowid: 'rowbu58rc',
+          name: 'Slack',
+          slug: 'slack'
+        },
+        actions: [
+          {
+            action_id: 'row1jrbor',
+            action_version_id: 'rowver110',
+            name: 'Send Message',
+            key: 'Send_Message',
+            versionid: 'V110'
+          }
+        ],
+        triggers: []
+      })
+    )
+  })
+  t.after(() => catalog.close())
+  const env = {
+    ...process.env,
+    VIASOCKET_CATALOG_URL: `http://127.0.0.1:${await listen(catalog)}`
+  }
+  const check = (line) =>
+    new Promise((resolve) => {
+      const dir = mkdtempSync(join(tmpdir(), 'viasocket-check-'))
+      writeFileSync(join(dir, 'app.js'), `const SLACK = { service_id: 'rowbu58rc' }\n${line}\n`)
+      const child = spawn(process.execPath, [bin, 'check', dir], {
+        env,
+        stdio: ['ignore', 'pipe', 'pipe']
+      })
+      let out = ''
+      child.stdout.on('data', (chunk) => (out += chunk))
+      child.stderr.on('data', (chunk) => (out += chunk))
+      child.on('exit', (code) => resolve({ code, out }))
+    })
+  const right = await check("const SEND = { key: 'Send_Message', connectId: 'row1jrbor', version: 'v110' }")
+  assert.equal(right.code, 0, right.out)
+  const wrong = await check("const url = `/list-options/${'row1jrbor'}`")
+  assert.match(wrong.out, /this line takes the version id/)
+})
+
 test('check warns when the project has an older viasocket-apps than the one running the check', async () => {
   const own = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
   const dir = mkdtempSync(join(tmpdir(), 'viasocket-check-'))
@@ -891,6 +939,15 @@ test('connect prints a connect link with no return page and enables the connecti
   const expected = await signEmbedToken({ orgId: '4160', projectId: 'proj1', uniqueIdentifier: 'user_9', secret: 's3cret' })
   assert.ok(fake.seen.tokens.every((token) => token === expected))
   assert.match(output.text, /slack is connected for user "user_9" and enabled/)
+})
+
+test('connect --actions asks only for the actions the product needs', async (t) => {
+  const fake = await fakeEmbed()
+  t.after(() => fake.server.close())
+  const { exited, output, signIn } = runConnect(['slack', '--actions', 'row1jrbor, rowsecond1,'], fake, tempEnv(embedEnv))
+  await signIn((connections) => connections.push(connection('auth1_rowbu58rc')))
+  assert.equal(await exited, 0, output.text)
+  assert.deepEqual(fake.seen.links, [{ app: 'slack', actions: ['row1jrbor', 'rowsecond1'] }])
 })
 
 test('connect takes a sign-in to an account that was already connected: the same auth_id, signed in to again', async (t) => {

@@ -96,7 +96,8 @@ const ID = /(?<![A-Za-z0-9_])row[a-z0-9]{6,9}(?![A-Za-z0-9_])/g
 const COMPOSED_ID = /(["'`])(row[a-z0-9]{6,9}[_-][A-Za-z0-9_-]+)\1/g
 const VIASOCKET_URL = /https?:\/\/[a-z0-9.-]*(?:viasocket\.com|sokt\.io)[^\s'"`<>)]*/gi
 const SECRET_LITERAL = /VIASOCKET_EMBED_SECRET\s*[=:]\s*["'][^"'\n]{6,}["']/
-const EXPECTS_VERSION = /list-options|subscribe-event|version/i
+/** Not `version: 'V107'`: that names a version by its number, and says nothing of the id beside it. */
+const EXPECTS_VERSION = /list-options|subscribe-event|version(?!['"]?\s*[:=]\s*['"`]v?\d+['"`])/i
 const EXPECTS_PLAIN = /filteredActions|filteredServices|service_action_functions|action_id|trigger_id|actionId|triggerId|open\s*:/
 const EXPECTS_SERVICE = /service_id|serviceId(?!For)|\/enable\//
 /** PUT /embed/update-subscribed-event/<script_id>: the flow's id that enable or subscribe returned, never a catalog id. */
