@@ -47,7 +47,8 @@ function setup({ flows = [], connections = [], found = [], enableStatus = 200, o
     // Like the real one: every app's actions, in no envelope.
     if (url.includes('/plugins/actions/search?')) {
       if (typeof found === 'number') return new Response('{"error":"down"}', { status: found })
-      return new Response(JSON.stringify({ data: found.map((key) => ({ type: 'action', action_id: `id-${key}`, key })) }), { status: 200 })
+      const keys = typeof found === 'function' ? found(new URL(url).searchParams.get('query')) : found
+      return new Response(JSON.stringify({ data: keys.map((key) => ({ type: 'action', action_id: `id-${key}`, key })) }), { status: 200 })
     }
     if (url.endsWith('/options')) return reply(options ?? { options: [{ label: '#general', value: 'C1' }], has_more: false })
     if (url.endsWith('/embed/connect-link')) return reply({ url: 'https://connect.example/once', expires_at: '2026-12-24T12:00:00Z' })
@@ -125,6 +126,21 @@ test('search: keywords decide, and say so, when the catalog finds nothing of the
     assert.match(answer.notes[0], /by keyword only/)
     assert.equal(warn.mock.callCount(), warnings)
   }
+})
+
+test('search: an app searched alone is asked for by name only when other apps filled the answer', async () => {
+  const others = Array(100).fill('Not_Ours')
+  const asked = async (found, options, input = {}) => {
+    const { viasocket, to } = setup({ found })
+    const answer = await search(await tools(viasocket, options), { query: 'set it', ...input })
+    return [ids(answer)[0], ...to('/actions/search').map((call) => new URL(call.url).searchParams.get('query'))]
+  }
+  const named = (query) => (query.startsWith('Slack ') ? ['Set_Topic'] : others)
+  assert.deepEqual(await asked(named, { apps: ['slack'] }), ['slack/Set_Topic', 'set it', 'Slack set it'])
+  assert.deepEqual(await asked(named, {}, { app: 'slack' }), ['slack/Set_Topic', 'set it', 'Slack set it'])
+  assert.deepEqual((await asked(named, {})).slice(1), ['set it'])
+  assert.deepEqual((await asked([...others.slice(1), 'Create_Channel'], { apps: ['slack'] })), ['slack/Create_Channel', 'set it'])
+  assert.deepEqual((await asked(['Not_Ours'], { apps: ['slack'] })).slice(1), ['set it'])
 })
 
 test('search: a long query is cut to what the catalog takes, never inside a character', async () => {
@@ -358,6 +374,7 @@ test('search: when keywords decide, every app is listed, or named when the list 
   assert.match(none.notes[0], /by keyword only/)
   const picked = await search(await tools(viasocket), { query })
   assert.ok(!picked.other_actions.some((id) => id.startsWith('google-sheets/')))
+  assert.deepEqual(picked.notes, ['Not listed here: the actions of google-sheets. When the task is for one of these, search again with its "app".'])
   APPS.big = { id: 'rowbig', name: 'Big', actions: Array.from({ length: 400 }, (_, i) => ({ key: `Some_Long_Name_Of_It_${i}`, name: `Zed ${i}`, description: 'Zed.', form: form({}) })) }
   try {
     const long = await search(await tools(viasocket, { searchStrategy: 'keywords', apps: ['slack', 'big', 'google-sheets'] }), { query })

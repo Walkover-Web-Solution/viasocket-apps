@@ -57,7 +57,7 @@ def setup(flows=(), connections=(), found=(), enable_status=200, options=None, h
         if "/plugins/actions/search?" in url:
             if isinstance(found, int):
                 return found, '{"error": "down"}'
-            return 200, json.dumps({"data": [{"type": "action", "action_id": f"id-{key}", "key": key} for key in found]})
+            return 200, json.dumps({"data": [{"type": "action", "action_id": f"id-{key}", "key": key} for key in (found(parse_qs(urlsplit(url).query)["query"][0]) if callable(found) else found)]})
         if url.endswith("/options"):
             return ok({"options": options or [{"label": "#general", "value": "C1"}], "has_more": False})
         if url.endswith("/embed/connect-link"):
@@ -322,7 +322,7 @@ def test_the_catalog_is_given_five_seconds():
 
     viasocket._transport = transport
     tools(viasocket)["search_actions"]({"query": "dm someone"})
-    assert limits["search"] == 5.0
+    assert 4.5 < limits["search"] <= 5.0
 
 
 def test_when_keywords_decide_every_app_is_listed_or_named(monkeypatch):
@@ -338,7 +338,22 @@ def test_when_keywords_decide_every_app_is_listed_or_named(monkeypatch):
     assert "sheets/Zed" in ask(search_strategy="keywords")["other_actions"]
     none = ask()
     assert "sheets/Zed" in none["other_actions"] and "by keyword only" in none["notes"][0]
-    assert "sheets/Zed" not in ask(found=["Huge"])["other_actions"]
+    picked = ask(found=["Huge"])
+    assert "sheets/Zed" not in picked["other_actions"]
+    assert picked["notes"] == ['Not listed here: the actions of sheets. When the task is for one of these, search again with its "app".']
+    # An app searched alone is asked for by name only when other apps filled the answer.
+    others = ["Not_Ours"] * 100
+    named = lambda query: ["Huge"] if query.startswith("Slack ") else others  # noqa: E731
+    for found, given, asked, best in (
+        (named, {"app": "slack"}, ["send it", "Slack send it"], True),
+        (named, {}, ["send it"], False),
+        (others[1:] + ["Huge"], {"app": "slack"}, ["send it"], True),
+        (["Not_Ours"], {"app": "slack"}, ["send it"], False),
+    ):
+        viasocket, calls, _ = setup(found=found, hook=hook)
+        answer = tools(viasocket, apps=("slack", "sheets"))["search_actions"]({"query": "send it", **given})
+        assert [parse_qs(urlsplit(call["url"]).query)["query"][0] for call in to(calls, "/actions/search")] == asked
+        assert (ids(answer)[0] == "slack/Huge") is best
     monkeypatch.setattr("viasocket._search_tools.MAX_OTHERS", 10)
     long = ask(search_strategy="keywords")
     assert "sheets/Zed" not in long["other_actions"] and "the actions of sheets." in long["notes"][1]

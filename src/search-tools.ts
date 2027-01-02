@@ -59,16 +59,19 @@ const byKeyword = (query: string, entries: Entry[]): Entry[] =>
  * none of them: it looks for the query's own words, so finding nothing does not mean that no action fits.
  */
 async function byCatalog(viasocket: ViaSocket, query: string, entries: Entry[]): Promise<string[] | null> {
-  const params = new URLSearchParams({ query: [...query].slice(0, CATALOG_MAX_QUERY).join(''), type: 'action', limit: String(CATALOG_LIMIT) })
+  const byActionId = new Map(entries.map((entry) => [entry.action.action_id, entry.id]))
+  const signal = AbortSignal.timeout(CATALOG_TIMEOUT_MS)
+  const ask = async (words: string) => {
+    const params = new URLSearchParams({ query: [...words].slice(0, CATALOG_MAX_QUERY).join(''), type: 'action', limit: String(CATALOG_LIMIT) })
+    const { data } = await request<{ data?: Array<{ action_id?: string }> }>({ method: 'GET', url: `${CATALOG_SEARCH}?${params}`, fetchImpl: viasocket.transport, signal })
+    const rows = data?.data ?? []
+    return { ids: rows.flatMap((row) => byActionId.get(row.action_id ?? '') ?? []), full: rows.length >= CATALOG_LIMIT }
+  }
   try {
-    const { data } = await request<{ data?: Array<{ action_id?: string }> }>({
-      method: 'GET',
-      url: `${CATALOG_SEARCH}?${params}`,
-      fetchImpl: viasocket.transport,
-      signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS)
-    })
-    const byActionId = new Map(entries.map((entry) => [entry.action.action_id, entry.id]))
-    const ids = (data?.data ?? []).flatMap((row) => byActionId.get(row.action_id ?? '') ?? [])
+    let { ids, full } = await ask(query)
+    // Other apps filled the answer: an app searched alone is asked for by name. Not at first, as its name can worsen the order.
+    const names = new Set(entries.map((entry) => entry.app.name))
+    if (!ids.length && full && names.size === 1) ({ ids } = await ask(`${[...names][0]} ${query}`))
     return ids.length ? ids : null
   } catch (error) {
     console.warn(`viaSocket: the catalog search failed, so keywords decide: ${(error as Error)?.message ?? error}`)
@@ -270,7 +273,7 @@ export function searchTools(viasocket: ViaSocket, options: AgentToolsOptions): A
     const matches = [...new Set([...picked, ...keyword])].slice(0, MATCHES)
     // Keywords alone also decided when every id picked was made up.
     if (!ids || (ids.length && !picked.length))
-      return { matches, note: 'Matched by keyword only: when none of these fits, look for a better id in other_actions.', everyApp: true }
+      return { matches, note: 'Matched by keyword only: when none of these fits, look for a better id in other_actions. When none is there either, perhaps no action does this.', everyApp: true }
     return ids.length ? { matches } : { matches, note: 'Probably no action does this: these matches are only the closest by keyword.' }
   }
 
@@ -323,17 +326,15 @@ export function searchTools(viasocket: ViaSocket, options: AgentToolsOptions): A
         const apps = new Set(matches.map((entry) => entry.app.slug))
         const idsOf = (slug: string) => entries.filter((entry) => entry.app.slug === slug && !matches.includes(entry)).map((entry) => entry.id)
         const others = [...apps].flatMap(idsOf)
-        if (everyApp) {
-          // Keywords can miss the right app altogether, so the other apps are listed too, or at least named.
-          const left: string[] = []
-          for (const slug of new Set(entries.map((entry) => entry.app.slug))) {
-            if (apps.has(slug)) continue
-            const more = idsOf(slug)
-            if (JSON.stringify([...others, ...more]).length <= MAX_OTHERS) others.push(...more)
-            else left.push(slug)
-          }
-          if (left.length) notes.push(`Not listed here: the actions of ${left.join(', ')}. When the task is for one of these, search again with its "app".`)
+        // The right app can be missed altogether, so no allowed app goes unmentioned: listed when keywords decided, else named.
+        const left: string[] = []
+        for (const slug of new Set(entries.map((entry) => entry.app.slug))) {
+          if (apps.has(slug)) continue
+          const more = idsOf(slug)
+          if (everyApp && JSON.stringify([...others, ...more]).length <= MAX_OTHERS) others.push(...more)
+          else left.push(slug)
         }
+        if (left.length) notes.push(`Not listed here: the actions of ${left.join(', ')}. When the task is for one of these, search again with its "app".`)
         return JSON.stringify({ matches: shown, ...(others.length ? { other_actions: others } : {}), ...(notes.length ? { notes } : {}) })
       })
     },

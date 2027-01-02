@@ -380,7 +380,7 @@ fill the model's context before the user has said a word; here it reads only the
     the right action was among the three matches 22 times (`'catalog'`: 23), and came first 16 times (19).
 
     When keywords decide, the answer also lists the other actions of every app, or names the apps when the list is long,
-    so the agent can find the right one with a second search call.
+    so the agent can find the right one with a second search call. When the catalog decides, it names the other apps.
   - `async (query, candidates) => ids`: your own ranking.
 - **An error from the app** (a wrong channel, a missing permission) comes back to the model as text, not as an
   exception, so one bad call does not end the run. When no answer came back at all, the text says the action may have run,

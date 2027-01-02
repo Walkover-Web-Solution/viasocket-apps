@@ -13,6 +13,7 @@ import json
 import logging
 import math
 import re
+import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional, Union
@@ -111,11 +112,22 @@ def _by_catalog(viasocket: ViaSocket, query: str, entries: List[dict]) -> Option
     The ids of the entries the catalog finds for the query, best first. None, so keywords decide, when it fails or finds
     none of them: it looks for the query's own words, so finding nothing does not mean that no action fits.
     """
-    params = urllib.parse.urlencode({"query": query[:CATALOG_MAX_QUERY], "type": "action", "limit": CATALOG_LIMIT})
+    by_action_id = {entry["action"]["action_id"]: entry["id"] for entry in entries}
+    deadline = time.monotonic() + CATALOG_TIMEOUT
+
+    def ask(words: str) -> "tuple[List[str], bool]":
+        params = urllib.parse.urlencode({"query": words[:CATALOG_MAX_QUERY], "type": "action", "limit": CATALOG_LIMIT})
+        left = max(0.1, deadline - time.monotonic())
+        rows = viasocket._request("GET", f"{CATALOG_SEARCH}?{params}", timeout=left)["data"]
+        return [by_action_id[row["action_id"]] for row in rows if row["action_id"] in by_action_id], len(rows) >= CATALOG_LIMIT
+
     try:
-        rows = viasocket._request("GET", f"{CATALOG_SEARCH}?{params}", timeout=CATALOG_TIMEOUT)["data"]
-        by_action_id = {entry["action"]["action_id"]: entry["id"] for entry in entries}
-        return [by_action_id[row["action_id"]] for row in rows if row["action_id"] in by_action_id] or None
+        ids, full = ask(query)
+        # Other apps filled the answer: an app searched alone is asked for by name. Not at first, as its name can worsen the order.
+        names = {entry["app"]["name"] for entry in entries}
+        if not ids and full and len(names) == 1:
+            ids, _ = ask(f"{min(names)} {query}")
+        return ids or None
     except Exception as error:  # noqa: BLE001 - whatever went wrong, keywords answer
         logger.warning("viaSocket: the catalog search failed, so keywords decide: %s", error)
         return None
@@ -346,7 +358,7 @@ def search_tools(
         order = list(dict.fromkeys(picked + [entry["id"] for entry in keyword]))
         note = []
         if by_keyword:
-            note = ["Matched by keyword only: when none of these fits, look for a better id in other_actions."]
+            note = ["Matched by keyword only: when none of these fits, look for a better id in other_actions. When none is there either, perhaps no action does this."]
         elif not ids:
             note = ["Probably no action does this: these matches are only the closest by keyword."]
         return [by_id[one] for one in order[:MATCHES]], note, by_keyword
@@ -390,19 +402,18 @@ def search_tools(
             return [entry["id"] for entry in entries if entry["app"]["slug"] == slug and entry["id"] not in found_ids]
 
         others = [one for slug in found_apps for one in ids_of(slug)]
-        if every_app:
-            # Keywords can miss the right app altogether, so the other apps are listed too, or at least named.
-            left = []
-            for slug in dict.fromkeys(entry["app"]["slug"] for entry in entries):
-                if slug in found_apps:
-                    continue
-                more = ids_of(slug)
-                if len(_json(others + more)) <= MAX_OTHERS:
-                    others.extend(more)
-                else:
-                    left.append(slug)
-            if left:
-                notes = notes + [f'Not listed here: the actions of {", ".join(left)}. When the task is for one of these, search again with its "app".']
+        # The right app can be missed altogether, so no allowed app goes unmentioned: listed when keywords decided, else named.
+        left = []
+        for slug in dict.fromkeys(entry["app"]["slug"] for entry in entries):
+            if slug in found_apps:
+                continue
+            more = ids_of(slug)
+            if every_app and len(_json(others + more)) <= MAX_OTHERS:
+                others.extend(more)
+            else:
+                left.append(slug)
+        if left:
+            notes = notes + [f'Not listed here: the actions of {", ".join(left)}. When the task is for one of these, search again with its "app".']
         return _json({"matches": shown, **({"other_actions": others} if others else {}), **({"notes": notes} if notes else {})})
 
     def connect(given: Dict[str, Any]) -> str:

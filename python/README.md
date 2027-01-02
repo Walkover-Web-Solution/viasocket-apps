@@ -180,7 +180,7 @@ gives their input schemas, `viasocket_connect_app` gives the link the user conne
     the right action was among the three matches 22 times (`'catalog'`: 23), and came first 16 times (19).
 
     When keywords decide, the answer also lists the other actions of every app, or names the apps when the list is long,
-    so the agent can find the right one with a second search call.
+    so the agent can find the right one with a second search call. When the catalog decides, it names the other apps.
   - `lambda query, candidates: ids`: your own ranking.
 
   This and `approve` are plain functions: an `async def` one is refused when the tools are made.
