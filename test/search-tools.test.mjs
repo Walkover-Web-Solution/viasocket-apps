@@ -33,14 +33,8 @@ const APPS = {
   }
 }
 
-function setup({ flows = [], connections = [], jev, enableStatus = 200, options, hook } = {}) {
+function setup({ flows = [], connections = [], found = [], enableStatus = 200, options, hook } = {}) {
   const calls = []
-  const decide = async (body, reply) => {
-    const picks = typeof jev === 'function' ? await jev(body.inputData, calls.filter((call) => call.url.endsWith('/func/scriDECIDE')).length) : [jev]
-    if (typeof picks === 'number' || !picks[0]) return reply({ message: 'Plan credits are exhausted' }, picks[0] === undefined && typeof picks !== 'number' ? 402 : picks)
-    const answers = picks.map((pick) => (Array.isArray(pick) ? pick : [pick, 0.9]))
-    return reply({ answers: Object.fromEntries(Array.from({ length: Number(body.inputData.question_count) }, (_, i) => [`q${i + 1}`, { type: 'choice', answer: answers[i]?.[0] ?? 'none', confidence: answers[i]?.[1] ?? 1 }])) })
-  }
   const state = { flows: [...flows], connections: [...connections] }
   const reply = (data, status = 200) =>
     new Response(JSON.stringify(status < 400 ? { success: true, data } : { success: false, ...data }), { status, headers: { 'Content-Type': 'application/json' } })
@@ -50,9 +44,11 @@ function setup({ flows = [], connections = [], jev, enableStatus = 200, options,
     calls.push({ url, method: init.method, body, token: init.headers?.authorization })
     const special = await hook?.(url, body, reply)
     if (special) return special
-    if (url.endsWith('/embed/services/decisionmaker/actions')) return reply({ service: 'decisionmaker', service_id: 'rowdecide', actions: [] })
-    if (url.endsWith('/embed/services/decisionmaker/enable/NoAuth')) return reply({ script_id: 'scriDECIDE' })
-    if (url.endsWith('/func/scriDECIDE')) return decide(body, reply)
+    // Like the real one: every app's actions, in no envelope.
+    if (url.includes('/plugins/actions/search?')) {
+      if (typeof found === 'number') return new Response('{"error":"down"}', { status: found })
+      return new Response(JSON.stringify({ data: found.map((key) => ({ type: 'action', action_id: `id-${key}`, key })) }), { status: 200 })
+    }
     if (url.endsWith('/options')) return reply(options ?? { options: [{ label: '#general', value: 'C1' }], has_more: false })
     if (url.endsWith('/embed/connect-link')) return reply({ url: 'https://connect.example/once', expires_at: '2026-12-24T12:00:00Z' })
     if (url.endsWith('/embed/authentications')) return reply(state.connections)
@@ -102,84 +98,45 @@ test('four tools by default, made without a request; `actions` or `mode` gives t
   await assert.rejects(agentTools(viasocket, { user: 'u', apps: ['slack'], mode: 'both' }), /mode is/)
 })
 
-test('search: Jev is asked through Decision Maker, enabled once under its own user, and its pick comes first', async () => {
-  const { viasocket, to } = setup({ jev: 'slack/Set_Topic' })
-  const invoke = await tools(viasocket)
-  const answers = await Promise.all([search(invoke, { query: 'dm someone on slack' }), search(invoke, { query: 'dm someone on slack' })])
-  for (const answer of answers) {
-    assert.deepEqual(ids(answer).slice(0, 2), ['slack/Set_Topic', 'slack/Send_Direct_Message'])
-    assert.deepEqual(answer.matches[0].input.required, ['topic'])
-    assert.ok(answer.other_actions.includes('slack/Create_Channel') || ids(answer).includes('slack/Create_Channel'))
-  }
-  const [enable, ...again] = to('/decisionmaker/enable/')
+test('search: the catalog is asked once, without a token, and what it finds in the allowed apps comes first', async () => {
+  const { viasocket, to, calls } = setup({ found: ['Not_Ours', 'Set_Topic', 'Ask_Approval', 'Huge'] })
+  const answer = await search(await tools(viasocket), { query: 'dm someone on slack' })
+  assert.deepEqual(ids(answer), ['slack/Set_Topic', 'google-sheets/Huge', 'slack/Send_Direct_Message'])
+  assert.deepEqual(answer.matches[0].input.required, ['topic'])
+  assert.ok(answer.other_actions.includes('slack/Create_Channel'))
+  assert.equal(answer.notes, undefined)
+  const [asked, ...again] = to('/actions/search')
   assert.equal(again.length, 0)
-  assert.equal(enable.token, await viasocket.tokenFor('viasocket-tools-search-user_123'))
-  const { action, version, inputData } = to('/func/scriDECIDE')[0].body
-  assert.deepEqual([action, version, inputData.user_message, inputData.question_type], ['Decision_Maker', 'v6', 'dm someone on slack', 'choice'])
-  assert.equal(inputData.questions.q1_criteria['slack/Send_Message'], 'Sends a message to a channel.')
-  assert.ok(!('slack/Ask_Approval' in inputData.questions.q1_criteria))
+  assert.equal(asked.token, undefined)
+  assert.equal(asked.url, 'https://plug-service.viasocket.com/api/v1/plugins/actions/search?query=dm+someone+on+slack&type=action&limit=100')
+  assert.ok(!calls.some((call) => /\/enable\/|\/func\//.test(call.url)))
 })
 
-test('search: a query for two things has both actions first; one that fits nothing is noted', async () => {
-  const two = setup({ jev: () => ['slack/Set_Topic', ['google-sheets/Huge', 1]] })
-  assert.deepEqual(ids(await search(await tools(two.viasocket), { query: 'set the topic and build the report' })).slice(0, 2), ['slack/Set_Topic', 'google-sheets/Huge'])
-  const nothing = setup({ jev: () => ['none', 'none'] })
-  const answer = await search(await tools(nothing.viasocket), { query: 'book a flight' })
-  assert.match(answer.notes[0], /Probably no action does this/)
-  assert.equal(answer.matches.length, 3)
-})
-
-test('search: more actions than one question takes are asked in groups, the surest pick first', async () => {
-  const many = { id: 'rowmany', name: 'Many', actions: Array.from({ length: 600 }, (_, i) => ({ key: `Do_${i}`, name: `Do ${i}`, description: `Does thing ${i}.`, form: form({ a: text('A') }) })) }
-  APPS.many = many
-  try {
-    const { viasocket, to } = setup({ jev: ({ questions }) => [1, 2, 3].map((n) => [Object.keys(questions[`q${n}_criteria`])[0], n / 10]) })
-    const answer = await search(await tools(viasocket, { apps: ['many'] }), { query: 'thing' })
-    const { questions, question_count } = to('/func/scriDECIDE')[0].body.inputData
-    assert.equal(question_count, '3')
-    const groups = [1, 2, 3].map((n) => Object.keys(questions[`q${n}_criteria`]))
-    assert.deepEqual(groups.map((group) => group.length), [255, 255, 93])
-    assert.deepEqual(ids(answer), [groups[2][0], groups[1][0], groups[0][0]])
-  } finally {
-    delete APPS.many
+test('search: keywords decide, and say so, when the catalog finds nothing of the allowed apps or fails', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {})
+  const late = (url) => {
+    if (url.includes('/actions/search')) throw new DOMException('The operation timed out', 'TimeoutError')
+  }
+  const garbled = (url) => (url.includes('/actions/search') ? new Response('{"data":"?"}', { status: 200 }) : undefined)
+  for (const [given, warnings] of [[{ found: [] }, 0], [{ found: ['Not_Ours'] }, 0], [{ found: 500 }, 1], [{ hook: late }, 1], [{ hook: garbled }, 1]]) {
+    warn.mock.resetCalls()
+    const answer = await search(await tools(setup(given).viasocket), { query: 'dm someone on slack' })
+    assert.equal(ids(answer)[0], 'slack/Send_Direct_Message')
+    assert.match(answer.notes[0], /by keyword only/)
+    assert.equal(warn.mock.callCount(), warnings)
   }
 })
 
-test('search: one failure is tried again and costs one search; three in a row, or no credits, pause Jev with a warning', async (t) => {
-  const warn = t.mock.method(console, 'warn', () => {})
-  const flaky = setup({ jev: (_input, call) => (call === 1 ? 500 : ['slack/Set_Topic']) })
-  assert.equal(ids(await search(await tools(flaky.viasocket), { query: 'dm someone' }))[0], 'slack/Set_Topic')
-  const down = setup({ jev: () => 500 })
-  const invoke = await tools(down.viasocket)
-  for (let i = 0; i < 5; i++) assert.equal(ids(await search(invoke, { query: 'dm someone on slack' }))[0], 'slack/Send_Direct_Message')
-  assert.equal(down.to('/func/scriDECIDE').length, 6)
-  assert.equal(warn.mock.callCount(), 1)
+test('search: a long query is cut to what the catalog takes, never inside a character', async () => {
+  const { viasocket, to } = setup({ found: ['Set_Topic'] })
+  await search(await tools(viasocket), { query: '😀'.repeat(300) })
+  assert.equal(new URL(to('/actions/search')[0].url).searchParams.get('query'), '😀'.repeat(200))
 })
 
-test('search: searches that fail together are one failure', async (t) => {
-  const warn = t.mock.method(console, 'warn', () => {})
-  const blip = setup({ jev: (_input, call) => new Promise((done) => setTimeout(done, 20, call <= 10 ? 500 : ['slack/Set_Topic'])) })
-  const invoke = await tools(blip.viasocket)
-  await Promise.all(Array.from({ length: 5 }, () => search(invoke, { query: 'dm someone' })))
-  assert.equal(ids(await search(invoke, { query: 'dm someone' }))[0], 'slack/Set_Topic')
-  assert.equal(warn.mock.callCount(), 0)
-})
-
-test('search: over the rate limit Jev is not asked again at once, and each user has a flow of their own', async (t) => {
-  t.mock.method(console, 'warn', () => {})
-  const limited = setup({ jev: () => 429 })
-  assert.equal(ids(await search(await tools(limited.viasocket), { query: 'dm someone' }))[0], 'slack/Send_Direct_Message')
-  assert.equal(limited.to('/func/scriDECIDE').length, 1)
-  const { viasocket, to } = setup({ jev: 'slack/Set_Topic' })
-  for (const user of ['a', 'b', 'a']) await search(await tools(viasocket, { user }), { query: 'dm someone' })
-  assert.equal(new Set(to('/decisionmaker/enable/').map((call) => call.token)).size, 2)
-  assert.equal(to('/decisionmaker/enable/').length, 2)
-})
-
-test('search: an app with few actions shows them all without asking Jev', async () => {
-  const { viasocket, calls } = setup({ jev: 'google-sheets/Huge' })
+test('search: an app with few actions shows them all without asking the catalog', async () => {
+  const { viasocket, to } = setup({ found: ['Huge'] })
   await search(await tools(viasocket, { apps: ['google-sheets'] }), { query: 'x' })
-  assert.ok(!calls.some((call) => call.url.includes('DECIDE')))
+  assert.equal(to('/actions/search').length, 0)
 })
 
 test('approve: nothing runs without a yes, in both modes', async () => {
@@ -209,29 +166,24 @@ test('connect: a built-in listed without a kind of auth needs no sign-in', async
   }
 })
 
-test('search: when Jev fails, keywords answer and the next searches do not wait for it; a made-up pick is dropped', async () => {
-  const none = setup()
-  const invoke = await tools(none.viasocket)
-  assert.equal(ids(await search(invoke, { query: 'dm someone on slack' }))[0], 'slack/Send_Direct_Message')
-  await search(invoke, { query: 'add a row to a spreadsheet' })
-  assert.equal(none.to('/func/scriDECIDE').length, 1)
-  const madeUp = setup({ jev: 'slack/Made_Up' })
-  assert.equal(ids(await search(await tools(madeUp.viasocket), { query: 'dm someone on slack' }))[0], 'slack/Send_Direct_Message')
-})
-
 test('search: searchStrategy is keywords alone or a function of your own, and nothing else', async () => {
-  const { viasocket, calls } = setup({ jev: 'slack/Set_Topic' })
+  const { viasocket, to } = setup({ found: ['Set_Topic'] })
   const plain = await search(await tools(viasocket, { searchStrategy: 'keywords' }), { query: 'dm someone' })
   assert.equal(ids(plain)[0], 'slack/Send_Direct_Message')
   assert.match(plain.notes[0], /by keyword only/)
-  await assert.rejects(tools(viasocket, { searchStrategy: 'magic' }), /searchStrategy is/)
+  for (const other of ['magic', 'jev']) await assert.rejects(tools(viasocket, { searchStrategy: other }), /searchStrategy is "catalog"/)
   const ranked = await search(await tools(viasocket, { searchStrategy: async (_query, all) => [all.find((one) => one.id.endsWith('Huge')).id] }), { query: 'send' })
   assert.equal(ids(ranked)[0], 'google-sheets/Huge')
-  assert.ok(!calls.some((call) => /decisionmaker|DECIDE/.test(call.url)))
+  const nothing = await search(await tools(viasocket, { searchStrategy: () => [] }), { query: 'book a flight' })
+  assert.match(nothing.notes[0], /Probably no action does this/)
+  const madeUp = await search(await tools(viasocket, { searchStrategy: () => ['slack/Made_Up'] }), { query: 'dm someone' })
+  assert.equal(ids(madeUp)[0], 'slack/Send_Direct_Message')
+  assert.match(madeUp.notes[0], /by keyword only/)
+  assert.equal(to('/actions/search').length, 0)
 })
 
 test('search: exact ids, one app, a schema left out whole, a waiting action never found, a bad app noted', async () => {
-  const { viasocket } = setup({ jev: 'google-sheets/Huge' })
+  const { viasocket } = setup({ found: ['Huge'] })
   const invoke = await tools(viasocket)
   assert.deepEqual(ids(await search(invoke, { actions: ['slack/set_topic'] })), ['slack/Set_Topic'])
   const both = JSON.parse(await invoke.search_actions({ actions: ['slack/Send_Message', 'google-sheets/Huge'] }))
@@ -317,7 +269,7 @@ test('connect: with several accounts the user chooses, by a label that names one
 })
 
 test('no answer carries a script_id or an auth_id, a failed enable included', async () => {
-  const fine = setup({ ...connected, jev: 'slack/Send_Message' })
+  const fine = setup({ ...connected, found: ['Send_Message'] })
   const failing = setup({ connections: [connection()], enableStatus: 500 })
   const answers = []
   for (const { viasocket } of [fine, failing]) {
@@ -340,7 +292,7 @@ const wrappers = {
 }
 for (const [framework, [module, unwrap]] of Object.entries(wrappers))
   test(`${framework}: the four tools, from search to run`, async () => {
-    const { viasocket, to } = setup({ ...connected, jev: 'slack/Send_Message' })
+    const { viasocket, to } = setup({ ...connected, found: ['Send_Message'] })
     const entries = unwrap(await module.viasocketTools(viasocket, { user: 'user_123', apps: ['slack'] }))
     assert.deepEqual(entries.map(([name]) => name), ['viasocket_search_actions', 'viasocket_connect_app', 'viasocket_list_options', 'viasocket_run_action'])
     const invoke = Object.fromEntries(entries)
@@ -366,11 +318,6 @@ const withAction = async (action, run) => {
     APPS.slack.actions.pop()
   }
 }
-const turns = async (until) => {
-  for (let i = 0; i < 1000 && !until(); i++) await new Promise((resolve) => setImmediate(resolve))
-  assert.ok(until())
-}
-
 test('actions: an empty list allows nothing, in both modes', async () => {
   const { viasocket } = setup(connected)
   assert.deepEqual(await agentTools(viasocket, { user: 'u', apps: ['slack'], actions: { slack: [] } }), [])
@@ -379,50 +326,36 @@ test('actions: an empty list allows nothing, in both modes', async () => {
   assert.match(await invoke.run_action({ action: 'slack/Create_Channel', input: { name: 'x' } }), /Unknown action/)
 })
 
-test('search: whatever malformed answer Jev or its setup gives, keywords answer', async (t) => {
+test('search: whatever malformed answer the catalog gives, keywords answer', async (t) => {
   t.mock.method(console, 'warn', () => {})
-  const html = () => new Response('<html>oops</html>', { status: 200 })
   const cut = () => new Response(new ReadableStream({ start: (c) => (c.enqueue(new TextEncoder().encode('{"a')), c.error(new TypeError('terminated'))) }), { status: 200 })
-  const answers = (value) => (url, _body, reply) => url.endsWith('/func/scriDECIDE') && reply({ answers: value })
-  const hooks = [
-    (url) => url.endsWith('/decisionmaker/actions') && html(),
-    (url) => url.endsWith('/func/scriDECIDE') && html(),
-    (url) => url.endsWith('/func/scriDECIDE') && cut(),
-    answers(null), answers('text'), answers({ q1: { answer: null } }), answers({ q1: 'text' })
-  ]
-  for (const hook of hooks) {
-    const answer = await search(await tools(setup({ hook }).viasocket), { query: 'dm someone' })
+  const says = (body) => () => new Response(body, { status: 200 })
+  for (const answerWith of [cut, ...['<html>oops</html>', '', 'null', '[]', '{}', '{"data":null}', '{"data":"text"}', '{"data":[null]}', '{"data":[{}]}'].map(says)]) {
+    const answer = await search(await tools(setup({ hook: (url) => url.includes('/actions/search') && answerWith() }).viasocket), { query: 'dm someone' })
     assert.equal(ids(answer)[0], 'slack/Send_Direct_Message')
     assert.match(answer.notes[0], /by keyword only/)
   }
-  for (const q2 of ['text', ['x'], 5, { answer: 5 }]) {
-    const answer = await search(await tools(setup({ hook: answers({ q1: { answer: 'slack/Set_Topic' }, q2 }) }).viasocket), { query: 'dm someone' })
-    assert.equal(ids(answer)[0], 'slack/Set_Topic')
-  }
 })
 
-test('search: a Jev setup that hangs costs one search its 15 seconds, not the later ones', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  let hangs = true
-  const { viasocket, to } = setup({ jev: 'slack/Set_Topic', hook: (url) => (hangs && url.includes('/decisionmaker/enable/') ? new Promise(() => {}) : null) })
-  const invoke = await tools(viasocket)
-  const first = search(invoke, { query: 'dm someone' })
-  await turns(() => to('/decisionmaker/enable/').length === 1)
-  t.mock.timers.tick(15_000)
-  assert.equal(ids(await first)[0], 'slack/Send_Direct_Message')
-  hangs = false
-  assert.equal(ids(await search(invoke, { query: 'dm someone' }))[0], 'slack/Set_Topic')
+test('search: a catalog that hangs is given up on', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const limit = t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort(new DOMException('The operation timed out', 'TimeoutError')))
+  const { viasocket } = setup({ found: ['Set_Topic'] })
+  const answering = viasocket.transport
+  viasocket.transport = async (url, init) => (init.signal?.throwIfAborted(), answering(url, init))
+  assert.equal(ids(await search(await tools(viasocket), { query: 'dm someone' }))[0], 'slack/Send_Direct_Message')
+  assert.deepEqual(limit.mock.calls.map((call) => call.arguments), [[5_000]])
 })
 
 test('search: when keywords decide, every app is listed, or named when the list is long', async () => {
-  const { viasocket } = setup({ jev: 'slack/Set_Topic' })
+  const { viasocket } = setup({ found: ['Set_Topic'] })
   const query = 'channel message topic'
   const plain = await search(await tools(viasocket, { searchStrategy: 'keywords' }), { query })
   assert.ok(ids(plain).every((id) => id.startsWith('slack/')))
   assert.ok(plain.other_actions.includes('google-sheets/Add_New_Row'))
-  const madeUp = await search(await tools(setup({ jev: 'slack/Made_Up' }).viasocket), { query })
-  assert.ok(madeUp.other_actions.includes('google-sheets/Add_New_Row'))
-  assert.match(madeUp.notes[0], /by keyword only/)
+  const none = await search(await tools(setup().viasocket), { query })
+  assert.ok(none.other_actions.includes('google-sheets/Add_New_Row'))
+  assert.match(none.notes[0], /by keyword only/)
   const picked = await search(await tools(viasocket), { query })
   assert.ok(!picked.other_actions.some((id) => id.startsWith('google-sheets/')))
   APPS.big = { id: 'rowbig', name: 'Big', actions: Array.from({ length: 400 }, (_, i) => ({ key: `Some_Long_Name_Of_It_${i}`, name: `Zed ${i}`, description: 'Zed.', form: form({}) })) }
@@ -546,7 +479,7 @@ test('input that is not an object, and numbers as text', () =>
   }))
 
 test('searchStrategy: null is the default', async () => {
-  const { viasocket } = setup({ jev: 'slack/Set_Topic' })
+  const { viasocket } = setup({ found: ['Set_Topic'] })
   assert.equal(ids(await search(await tools(viasocket, { searchStrategy: null }), { query: 'dm someone' }))[0], 'slack/Set_Topic')
   await assert.rejects(agentTools(viasocket, { user: 'u', apps: ['slack'], mode: '' }), /mode is/)
 })

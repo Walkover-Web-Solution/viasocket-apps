@@ -7,6 +7,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from http.client import BadStatusLine, IncompleteRead, RemoteDisconnected
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -41,7 +42,7 @@ def connection(id="authSECRET", **more):
     return {"id": id, "service_id": "rowslack", "connection_label": "Work", "isExpired": False, **more}
 
 
-def setup(flows=(), connections=(), jev=None, enable_status=200, options=None, hook=None):
+def setup(flows=(), connections=(), found=(), enable_status=200, options=None, hook=None):
     calls = []
     state = {"flows": list(flows), "connections": list(connections)}
 
@@ -52,16 +53,11 @@ def setup(flows=(), connections=(), jev=None, enable_status=200, options=None, h
         special = hook(url, body) if hook else None
         if special:
             return special
-        if url.endswith("/embed/services/decisionmaker/actions"):
-            return ok({"service_id": "rowdecide", "actions": []})
-        if url.endswith("/embed/services/decisionmaker/enable/NoAuth"):
-            return ok({"script_id": "scriDECIDE"})
-        if url.endswith("/func/scriDECIDE"):
-            picks = jev(body["inputData"], len(to(calls, "/func/scriDECIDE"))) if callable(jev) else [jev] if jev else 402
-            if isinstance(picks, int):
-                return picks, json.dumps({"success": False, "message": "Plan credits are exhausted"})
-            count = int(body["inputData"]["question_count"])
-            return ok({"answers": {f"q{i + 1}": {"answer": picks[i] if i < len(picks) else "none", "confidence": i / 10} for i in range(count)}})
+        # Like the real one: every app's actions, in no envelope.
+        if "/plugins/actions/search?" in url:
+            if isinstance(found, int):
+                return found, '{"error": "down"}'
+            return 200, json.dumps({"data": [{"type": "action", "action_id": f"id-{key}", "key": key} for key in found]})
         if url.endswith("/options"):
             return ok({"options": options or [{"label": "#general", "value": "C1"}], "has_more": False})
         if url.endswith("/embed/connect-link"):
@@ -112,65 +108,41 @@ def test_four_tools_by_default_made_without_a_request():
         agent_tools(viasocket, "u", ["slack"], mode="both")
 
 
-def test_search_asks_jev_through_decision_maker_enabled_once():
-    viasocket, calls, _ = setup(jev="slack/Huge")
-    search = tools(viasocket)["search_actions"]
-    with ThreadPoolExecutor(2) as pool:
-        for answer in pool.map(search, [{"query": "dm someone"}] * 2):
-            assert ids(answer)[:2] == ["slack/Huge", "slack/Send_Direct_Message"]
-    (enable,) = to(calls, "/decisionmaker/enable/")
-    assert enable["token"] == viasocket.token_for("viasocket-tools-search-user_123")
-    sent = to(calls, "/func/scriDECIDE")[0]["body"]
-    assert (sent["action"], sent["version"], sent["inputData"]["user_message"]) == ("Decision_Maker", "v6", "dm someone")
-    assert sent["inputData"]["questions"]["q1_criteria"]["slack/Send_Message"] == "Sends a message to a channel."
+def test_search_asks_the_catalog_once_without_a_token():
+    viasocket, calls, _ = setup(found=["Not_Ours", "Huge", "Ask_Approval", "Add_Row"])
+    answer = tools(viasocket)["search_actions"]({"query": "dm someone"})
+    assert ids(answer) == ["slack/Huge", "slack/Add_Row", "slack/Send_Direct_Message"]
+    assert "notes" not in json.loads(answer)
+    (asked,) = to(calls, "/actions/search")
+    assert asked["token"] is None
+    assert asked["url"] == "https://plug-service.viasocket.com/api/v1/plugins/actions/search?query=dm+someone&type=action&limit=100"
+    assert not to(calls, "/enable/") and not to(calls, "/func/")
 
 
-def test_keywords_answer_when_jev_fails_or_makes_an_action_up():
-    viasocket, calls, _ = setup()
-    search = tools(viasocket)["search_actions"]
-    assert ids(search({"query": "dm someone"}))[0] == "slack/Send_Direct_Message"
-    search({"query": "create"})
-    assert len(to(calls, "/func/scriDECIDE")) == 1
-    viasocket, _, _ = setup(jev="slack/Made_Up")
-    assert ids(tools(viasocket)["search_actions"]({"query": "dm someone"}))[0] == "slack/Send_Direct_Message"
+def _late(url, body):
+    if "/actions/search" in url:
+        raise TimeoutError("timed out")
 
 
-def test_two_tasks_nothing_fitting_and_groups(monkeypatch):
-    viasocket, _, _ = setup(jev=lambda given, call: ["slack/Create_Channel", "slack/Huge"])
-    assert ids(tools(viasocket)["search_actions"]({"query": "both"}))[:2] == ["slack/Create_Channel", "slack/Huge"]
-    viasocket, _, _ = setup(jev=lambda given, call: ["none", "none"])
-    assert "Probably no action" in json.loads(tools(viasocket)["search_actions"]({"query": "book a flight"}))["notes"][0]
-    monkeypatch.setattr("viasocket._search_tools.MAX_CHOICES", 2)
-    viasocket, calls, _ = setup(jev=lambda given, call: [next(iter(given["questions"][f"q{n}_criteria"])) for n in (1, 2, 3)])
-    found = ids(tools(viasocket)["search_actions"]({"query": "message"}))
-    questions = to(calls, "/func/scriDECIDE")[0]["body"]["inputData"]["questions"]
-    assert found == [next(iter(questions[f"q{n}_criteria"])) for n in (3, 2, 1)]
+def _garbled(url, body):
+    return (200, '{"data": "?"}') if "/actions/search" in url else None
 
 
-def test_one_failure_costs_one_search_and_three_pause_jev(caplog):
-    viasocket, _, _ = setup(jev=lambda given, call: 500 if call == 1 else ["slack/Huge"])
-    assert ids(tools(viasocket)["search_actions"]({"query": "dm someone"}))[0] == "slack/Huge"
-    viasocket, calls, _ = setup(jev=lambda given, call: 500)
-    search = tools(viasocket)["search_actions"]
-    for _ in range(5):
-        assert ids(search({"query": "dm someone"}))[0] == "slack/Send_Direct_Message"
-    assert len(to(calls, "/func/scriDECIDE")) == 6
-    assert len([one for one in caplog.records if "keywords only" in one.message]) == 1
+@pytest.mark.parametrize(
+    "given, warnings", [({"found": []}, 0), ({"found": ["Not_Ours"]}, 0), ({"found": 500}, 1), ({"hook": _late}, 1), ({"hook": _garbled}, 1)]
+)
+def test_keywords_decide_when_the_catalog_finds_nothing_or_fails(given, warnings, caplog):
+    viasocket, _, _ = setup(**given)
+    answer = tools(viasocket)["search_actions"]({"query": "dm someone"})
+    assert ids(answer)[0] == "slack/Send_Direct_Message"
+    assert "by keyword only" in json.loads(answer)["notes"][0]
+    assert len(caplog.records) == warnings
 
 
-def test_failures_together_are_one(caplog):
-    viasocket, _, _ = setup(jev=lambda given, call: time.sleep(0.05) or (500 if call <= 10 else ["slack/Huge"]))
-    search = tools(viasocket)["search_actions"]
-    with ThreadPoolExecutor(5) as pool:
-        list(pool.map(search, [{"query": "dm someone"}] * 5))
-    assert ids(search({"query": "dm someone"}))[0] == "slack/Huge"
-    assert not caplog.records
-
-
-def test_over_the_rate_limit_is_not_asked_again_at_once():
-    viasocket, calls, _ = setup(jev=lambda given, call: 429)
-    assert ids(tools(viasocket)["search_actions"]({"query": "dm someone"}))[0] == "slack/Send_Direct_Message"
-    assert len(to(calls, "/func/scriDECIDE")) == 1
+def test_a_long_query_is_cut_to_what_the_catalog_takes():
+    viasocket, calls, _ = setup(found=["Huge"])
+    tools(viasocket)["search_actions"]({"query": "\U0001f600" * 300})
+    assert parse_qs(urlsplit(to(calls, "/actions/search")[0]["url"]).query)["query"] == ["\U0001f600" * 200]
 
 
 def test_approve_in_both_modes():
@@ -186,18 +158,23 @@ def test_approve_in_both_modes():
 
 
 def test_search_strategy():
-    viasocket, calls, _ = setup(jev="slack/Huge")
+    viasocket, calls, _ = setup(found=["Huge"])
     plain = tools(viasocket, search_strategy="keywords")["search_actions"]({"query": "dm someone"})
     assert ids(plain)[0] == "slack/Send_Direct_Message"
     assert "by keyword only" in json.loads(plain)["notes"][0]
-    with pytest.raises(ViaSocketError, match="search_strategy is"):
-        tools(viasocket, search_strategy="magic")
+    for other in ("magic", "jev"):
+        with pytest.raises(ViaSocketError, match='search_strategy is "catalog"'):
+            tools(viasocket, search_strategy=other)
     assert ids(tools(viasocket, search_strategy=lambda query, all: ["slack/Create_Channel"])["search_actions"]({"query": "send"}))[0] == "slack/Create_Channel"
-    assert not to(calls, "decisionmaker") and not to(calls, "DECIDE")
+    nothing = tools(viasocket, search_strategy=lambda query, all: [])["search_actions"]({"query": "book a flight"})
+    assert "Probably no action" in json.loads(nothing)["notes"][0]
+    made_up = tools(viasocket, search_strategy=lambda query, all: ["slack/Made_Up"])["search_actions"]({"query": "dm someone"})
+    assert ids(made_up)[0] == "slack/Send_Direct_Message" and "by keyword only" in json.loads(made_up)["notes"][0]
+    assert not to(calls, "/actions/search")
 
 
 def test_search_leaves_long_schemas_and_waiting_actions_out_and_notes_a_bad_app():
-    viasocket, _, _ = setup(jev="slack/Send_Message")
+    viasocket, _, _ = setup(found=["Send_Message"])
     search = tools(viasocket, apps=["slack", "nope"])["search_actions"]
     answer = json.loads(search({"query": "huge report"}))
     assert "slack/Huge" in answer["matches"][1]["input_left_out"]
@@ -282,7 +259,7 @@ def test_every_framework_goes_from_search_to_run(framework):
     needs, name_of, call = FRAMEWORKS[framework]
     pytest.importorskip(needs)
     module = pytest.importorskip(f"viasocket.{framework}")
-    viasocket, calls, _ = setup(**CONNECTED, jev="slack/Send_Message")
+    viasocket, calls, _ = setup(**CONNECTED, found=["Send_Message"])
     made = module.viasocket_tools(viasocket, "user_123", ["slack"])
     assert [name_of(t) for t in made] == NAMES
     search, _, list_options, run = made
@@ -321,53 +298,31 @@ def test_an_empty_action_list_allows_nothing_in_both_modes():
     assert "Unknown action" in search_mode["run_action"]({"action": "slack/Create_Channel", "input": {"name": "x"}})
 
 
-def test_whatever_malformed_answer_jev_gives_keywords_answer(monkeypatch):
-    def at(part, answer):
-        return lambda url, body: answer() if part in url else None
+def test_whatever_malformed_answer_the_catalog_gives_keywords_answer():
+    def at_search(answer):
+        return lambda url, body: answer() if "/actions/search" in url else None
 
-    def jev(answers):
-        return at("/func/scriDECIDE", lambda: answer_ok({"answers": answers}))
-
-    html = lambda: (200, "<html>oops</html>")  # noqa: E731
-    hooks = [at("/decisionmaker/actions", html), at("/integrations", html), at("/func/scriDECIDE", html)]
+    bodies = ["<html>oops</html>", "", "null", "[]", "{}", '{"data": null}', '{"data": "text"}', '{"data": [null]}', '{"data": [{}]}']
+    hooks = [at_search(lambda body=body: (200, body)) for body in bodies]
     for error in (IncompleteRead(b"{"), BadStatusLine("x"), ValueError("x"), RuntimeError("x"), ConnectionResetError("x")):
-        hooks.append(at("/func/scriDECIDE", lambda error=error: raising(error)))
-    hooks += [jev(None), jev("text"), jev({"q1": {"answer": None}}), jev({"q1": "text"})]
+        hooks.append(at_search(lambda error=error: raising(error)))
     for hook in hooks:
         answer = tools(setup(hook=hook)[0])["search_actions"]({"query": "dm someone"})
         assert ids(answer)[0] == "slack/Send_Direct_Message"
         assert "by keyword only" in json.loads(answer)["notes"][0]
-    for q2 in ("text", ["x"], 5, {"answer": 5}):
-        hook = jev({"q1": {"answer": "slack/Huge"}, "q2": q2})
-        assert ids(tools(setup(hook=hook)[0])["search_actions"]({"query": "dm someone"}))[0] == "slack/Huge"
-    monkeypatch.setattr("viasocket._search_tools.MAX_CHOICES", 2)
-    for confidence in ("high", [1], None):
-        hook = jev({f"q{n}": {"answer": "slack/Huge", "confidence": confidence} for n in (1, 2, 3)})
-        assert ids(tools(setup(hook=hook)[0])["search_actions"]({"query": "dm someone"}))[0] == "slack/Huge"
 
 
-def test_the_limit_covers_a_setup_that_hangs_and_later_searches_do_not_wait_for_it(monkeypatch):
-    monkeypatch.setattr("viasocket._search_tools.DECISION_TIMEOUT", 0.4)
-    released = threading.Event()
-    hung = []
+def test_the_catalog_is_given_five_seconds():
+    viasocket, _, _ = setup(found=["Huge"])
+    answering, limits = viasocket._transport, {}
 
-    def hook(url, body):
-        if "/decisionmaker/enable/" in url and not hung:
-            hung.append(url)
-            released.wait(10)
+    def transport(method, url, headers, body, timeout):
+        limits[url.split("?")[0].rsplit("/", 1)[1]] = timeout
+        return answering(method, url, headers, body, timeout)
 
-    viasocket, _, _ = setup(jev="slack/Huge", hook=hook)
-    search = tools(viasocket)["search_actions"]
-    try:
-        began = time.monotonic()
-        with ThreadPoolExecutor(5) as pool:
-            for answer in pool.map(search, [{"query": "dm someone"}] * 5):
-                assert ids(answer)[0] == "slack/Send_Direct_Message"
-        assert time.monotonic() - began < 2
-        monkeypatch.setattr("viasocket._search_tools.DECISION_TIMEOUT", 5.0)
-        assert ids(search({"query": "dm someone"}))[0] == "slack/Huge"
-    finally:
-        released.set()
+    viasocket._transport = transport
+    tools(viasocket)["search_actions"]({"query": "dm someone"})
+    assert limits["search"] == 5.0
 
 
 def test_when_keywords_decide_every_app_is_listed_or_named(monkeypatch):
@@ -377,13 +332,13 @@ def test_when_keywords_decide_every_app_is_listed_or_named(monkeypatch):
         if url.endswith("/plugins/rowsheets/actions"):
             return 200, json.dumps({"service": {"name": "Sheets", "auth_type": "OAuth2"}, "actions": [{"name": "Zed", "description": "Zed.", "action_id": "z", "action_version_id": "rowz", "input_schema": form()}], "triggers": []})
 
-    def ask(jev=None, **options):
-        return json.loads(tools(setup(jev=jev, hook=hook)[0], apps=("slack", "sheets"), **options)["search_actions"]({"query": "send channel message"}))
+    def ask(found=(), **options):
+        return json.loads(tools(setup(found=found, hook=hook)[0], apps=("slack", "sheets"), **options)["search_actions"]({"query": "send channel message"}))
 
     assert "sheets/Zed" in ask(search_strategy="keywords")["other_actions"]
-    made_up = ask(jev="slack/Made_Up")
-    assert "sheets/Zed" in made_up["other_actions"] and "by keyword only" in made_up["notes"][0]
-    assert "sheets/Zed" not in ask(jev="slack/Huge")["other_actions"]
+    none = ask()
+    assert "sheets/Zed" in none["other_actions"] and "by keyword only" in none["notes"][0]
+    assert "sheets/Zed" not in ask(found=["Huge"])["other_actions"]
     monkeypatch.setattr("viasocket._search_tools.MAX_OTHERS", 10)
     long = ask(search_strategy="keywords")
     assert "sheets/Zed" not in long["other_actions"] and "the actions of sheets." in long["notes"][1]
@@ -527,7 +482,7 @@ def test_input_that_is_not_an_object_and_numbers_as_text(monkeypatch):
 
 
 def test_options_none_is_the_default_and_async_functions_are_refused():
-    viasocket, _, _ = setup(jev="slack/Huge")
+    viasocket, _, _ = setup(found=["Huge"])
     assert ids(tools(viasocket, search_strategy=None)["search_actions"]({"query": "dm someone"}))[0] == "slack/Huge"
     with pytest.raises(ViaSocketError, match="mode is"):
         agent_tools(viasocket, "u", ["slack"], mode="")

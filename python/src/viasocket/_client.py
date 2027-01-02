@@ -111,8 +111,7 @@ class ViaSocket:
         self._versions: Dict[str, "tuple[float, Optional[dict]]"] = {}
         self._actions: Dict[str, "tuple[float, dict]"] = {}
         self._automation_tokens: Dict[str, str] = {}
-        # For the search tools: what Decision Maker runs on and whether it is left alone for now; one enable at a time.
-        self._decisions: Dict[str, Dict[str, Any]] = {}
+        # For the search tools: one enable at a time.
         self._enable_lock = threading.Lock()
 
     def _request(self, method: str, url: str, body: Any = None, token: Optional[str] = None, timeout: float = REQUEST_TIMEOUT, headers: Optional[Dict[str, str]] = None) -> Any:

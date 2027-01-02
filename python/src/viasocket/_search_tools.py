@@ -1,8 +1,8 @@
 """
 `agent_tools` in `search` mode: four tools that reach every action of the apps, so the model's context
 holds the few actions a task needs and not all of them. The same tools as `src/search-tools.ts` in the
-`viasocket-apps` npm package. Search asks Jev, a decision model, which action fits (viaSocket's built-in
-Decision Maker action), and matches by keyword when it does not answer.
+`viasocket-apps` npm package. Search asks viaSocket's catalog which actions fit, and matches by keyword for
+what the catalog does not find.
 
 Nothing the model reads carries a script_id or an auth_id: both are credentials.
 """
@@ -12,10 +12,8 @@ from __future__ import annotations
 import json
 import logging
 import math
-import queue
 import re
-import threading
-import time
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional, Union
 
@@ -34,7 +32,7 @@ from ._agent_tools import (
     _Secrets,
     action_input_schema,
 )
-from ._client import ViaSocket, ViaSocketError
+from ._client import CATALOG_PLUGINS, ViaSocket, ViaSocketError
 
 logger = logging.getLogger("viasocket")
 
@@ -43,22 +41,13 @@ CONNECT = "viasocket_connect_app"
 LIST_OPTIONS = "viasocket_list_options"
 RUN = "viasocket_run_action"
 
-# The built-in action that runs Jev; its version is pinned because the input below is written for it.
-DECISION_APP, DECISION_ACTION, DECISION_VERSION = "decisionmaker", "Decision_Maker", "v6"
-# Decision Maker is enabled once per user, for this id plus theirs: viaSocket limits the rate of each flow, and it stays out of the user's own flows.
-SEARCH_USER = "viasocket-tools-search"
+# The actions of every app matching a query, best first. It cannot be narrowed to some apps, so the most it gives is asked for.
+CATALOG_SEARCH = f"{CATALOG_PLUGINS}/actions/search"
+CATALOG_LIMIT = 100
+# Longer queries are refused.
+CATALOG_MAX_QUERY = 200
 # Past this, keywords answer.
-DECISION_TIMEOUT = 15.0
-# Out of credits: how long searches go straight to keywords.
-NO_CREDITS_PAUSE = 5 * 60
-# The same after this many failed searches in a row, for a short while: one failure costs one search only.
-FAILURES = 3
-FAILURES_PAUSE = 30
-# Jev takes 255 options in one question, one of them "none"; more actions are more questions of the same call.
-MAX_CHOICES = 254
-# Four full questions stay inside the 64,000 tokens of one call.
-MAX_QUESTIONS = 4
-NONE = "none"
+CATALOG_TIMEOUT = 5.0
 MAX_DESCRIPTION = 200
 MATCHES = 3
 MAX_EXACT = 5
@@ -117,105 +106,19 @@ def _by_keyword(query: str, entries: List[dict]) -> List[dict]:
     return [entry for entry, _, _ in sorted(docs, key=lambda doc: -score(doc[1], doc[2]))]
 
 
-def _by_decision(viasocket: ViaSocket, searcher: str, query: str, candidates: List[Dict[str, str]]) -> Optional[List[str]]:
+def _by_catalog(viasocket: ViaSocket, query: str, entries: List[dict]) -> Optional[List[str]]:
     """
-    The actions Jev picks for the query, surest first: none when nothing fits, None when it did not answer.
-    Candidates come best keyword match first, so the last ones are those left out when there are too many.
+    The ids of the entries the catalog finds for the query, best first. None, so keywords decide, when it fails or finds
+    none of them: it looks for the query's own words, so finding nothing does not mean that no action fits.
     """
-    state = viasocket._decisions.setdefault(
-        searcher, {"lock": threading.Lock(), "script_id": None, "failures": 0, "failed_at": 0.0, "paused_until": 0.0}
-    )
-    search_user = f"{SEARCH_USER}-{searcher}"
-    if state["paused_until"] > time.monotonic():
-        return None
-    groups = [candidates[start : start + MAX_CHOICES] for start in range(0, len(candidates), MAX_CHOICES)][:MAX_QUESTIONS]
-    asked = [("Which action does what this search query asks for?", group) for group in groups]
-    # Several groups give several picks; one group is asked for a second task by itself.
-    if len(asked) == 1:
-        asked.append(("If this search query asks for two different things, which action does the second thing?", groups[0]))
-    questions: Dict[str, Any] = {}
-    for number, (instructions, choices) in enumerate(asked, 1):
-        questions[f"q{number}_key"] = f"q{number}"
-        questions[f"q{number}_instructions"] = instructions
-        questions[f"q{number}_criteria"] = {**{one["id"]: one["description"] for one in choices}, NONE: "None of these actions does it."}
-    given = {"user_message": query, "question_type": "choice", "question_count": str(len(asked)), "questions": questions}
-    started_at = time.monotonic()
-    deadline = started_at + DECISION_TIMEOUT
-
-    lock = state["lock"]
-
-    def run() -> Dict[str, Any]:
-        if not lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
-            raise TimeoutError("it took too long")
-        try:
-            if not state["script_id"]:
-                state["script_id"] = viasocket.find_enabled(search_user, DECISION_APP) or viasocket.enable(search_user, DECISION_APP, "NoAuth")["script_id"]
-            script_id = state["script_id"]
-        finally:
-            lock.release()
-        left = deadline - time.monotonic()
-        if left <= 0:
-            # Keywords have answered: the run would only cost credits.
-            raise TimeoutError("it took too long")
-        try:
-            answers = viasocket.run_action(script_id, DECISION_ACTION, given, version=DECISION_VERSION, timeout=left)["answers"]
-            if not isinstance(answers["q1"]["answer"], str):
-                raise ViaSocketError("it answered without a choice")
-            return answers
-        except Exception:
-            # The flow may be gone: the next run looks for it again.
-            state["script_id"] = None
-            raise
-
-    def attempt() -> None:
-        try:
-            try:
-                result: Any = run()
-            except Exception as error:  # noqa: BLE001
-                # Out of credits or over the rate limit: asked again at once, it would refuse again.
-                if getattr(error, "status", None) in (402, 429) or time.monotonic() >= deadline:
-                    raise
-                result = run()
-        except Exception as error:  # noqa: BLE001 - whatever went wrong, keywords answer
-            result = error
-        results.put(result)
-
-    # In a thread of its own: setting up takes requests with a longer limit, and a socket's limit is not one of the whole call.
-    results: "queue.Queue[Any]" = queue.Queue()
-    threading.Thread(target=attempt, daemon=True).start()
+    params = urllib.parse.urlencode({"query": query[:CATALOG_MAX_QUERY], "type": "action", "limit": CATALOG_LIMIT})
     try:
-        answers = results.get(timeout=DECISION_TIMEOUT)
-    except queue.Empty:
-        answers = TimeoutError("it took too long")
-        # Kept, a setup that hangs would hold up every later search too.
-        if state["lock"] is lock:
-            state["lock"] = threading.Lock()
-    if isinstance(answers, Exception):
-        no_credits = getattr(answers, "status", None) == 402
-        # Searches that ran at the same time and failed together are one failure.
-        if started_at >= state["failed_at"]:
-            state["failures"] += 1
-            state["failed_at"] = time.monotonic()
-        if no_credits or state["failures"] >= FAILURES:
-            pause = NO_CREDITS_PAUSE if no_credits else FAILURES_PAUSE
-            state["failures"] = 0
-            state["paused_until"] = time.monotonic() + pause
-            logger.warning("viaSocket: action search uses keywords only for %s seconds: %s", pause, answers)
+        rows = viasocket._request("GET", f"{CATALOG_SEARCH}?{params}", timeout=CATALOG_TIMEOUT)["data"]
+        by_action_id = {entry["action"]["action_id"]: entry["id"] for entry in entries}
+        return [by_action_id[row["action_id"]] for row in rows if row["action_id"] in by_action_id] or None
+    except Exception as error:  # noqa: BLE001 - whatever went wrong, keywords answer
+        logger.warning("viaSocket: the catalog search failed, so keywords decide: %s", error)
         return None
-    state["failures"] = 0
-    picks = [answers.get(f"q{number}") for number in range(1, len(asked) + 1)]
-    picks = [one for one in picks if isinstance(one, dict) and isinstance(one.get("answer"), str) and one["answer"] != NONE]
-    # The second task of a query stays second, however sure Jev is of it.
-    if len(groups) > 1:
-        picks.sort(key=lambda one: -_confidence(one.get("confidence")))
-    return [one["answer"] for one in picks]
-
-
-def _confidence(value: Any) -> float:
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return 0.0
 
 
 def _plain(value: Any) -> str:
@@ -293,7 +196,7 @@ def search_tools(
     user: str,
     apps: List[str],
     actions: Optional[Dict[str, List[str]]] = None,
-    search_strategy: Union[Rank, str] = "jev",
+    search_strategy: Union[Rank, str] = "catalog",
     approve: Optional[Approve] = None,
 ) -> List[AgentTool]:
     slugs = list(dict.fromkeys(apps or []))
@@ -435,7 +338,7 @@ def search_tools(
         if callable(search_strategy):
             ids = by_own(query, candidates)
         elif search_strategy != "keywords":
-            ids = _by_decision(viasocket, user, query, candidates)
+            ids = _by_catalog(viasocket, query, entries)
         by_id = {entry["id"]: entry for entry in entries}
         picked = [one for one in ids or [] if isinstance(one, str) and one in by_id]
         # Keywords alone also decided when every id picked was made up.
@@ -585,7 +488,7 @@ def search_tools(
             parameters={
                 "type": "object",
                 "properties": {
-                    "query": {"type": "string", "description": 'One task in plain words, with the app when known: "send a direct message on Slack". No personal data.'},
+                    "query": {"type": "string", "description": 'One task in a few words, without its details: what to do, and the app when known: "send a direct message on Slack". No personal data.'},
                     "app": {"enum": slugs, "description": "Only this app."},
                     "actions": {
                         "type": "array",

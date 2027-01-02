@@ -373,13 +373,14 @@ fill the model's context before the user has said a word; here it reads only the
 - **The user can connect an app in the chat**: the agent shows the link, and the next call works. A user with one
   connection to the app has it enabled on the first run; with several, the agent asks which account.
 - **How search picks an action** is `searchStrategy`:
-  - `'jev'` (default): Jev, a decision model, through viaSocket's built-in Decision Maker action, with nothing to set
-    up. It reads the search query and uses viaSocket credits: about 0.001 per search over 250 actions. A search takes 1 to 4
-    seconds. When Jev does not answer within 15, or viaSocket's rate limit is reached, keywords decide. Each user's
-    searches run on a flow of their own, under the user id `viasocket-tools-search-<user>`.
-  - `'keywords'`: the words in common, on your own server: no model, credits or wait. In our test of 92 requests over
-    ten apps the right action came first 57 times (Jev: 91), and with other wording less often. The answer then lists the
-    other actions of every app, or names the apps when the list is long, so the agent can find it with a second search call.
+  - `'catalog'` (default): viaSocket's catalog search, with nothing to set up and no credits. It reads the search query
+    and looks for its words in the actions of every app; those of your `apps` come first, and keywords fill in the
+    rest. When it finds none of them, or does not answer within 5 seconds, keywords decide. A search usually takes under a second.
+  - `'keywords'`: the words in common, on your own server: no request or wait. In our test of 32 requests over ten apps
+    the right action was among the three matches 22 times (`'catalog'`: 23), and came first 16 times (19).
+
+    When keywords decide, the answer also lists the other actions of every app, or names the apps when the list is long,
+    so the agent can find the right one with a second search call.
   - `async (query, candidates) => ids`: your own ranking.
 - **An error from the app** (a wrong channel, a missing permission) comes back to the model as text, not as an
   exception, so one bad call does not end the run. When no answer came back at all, the text says the action may have run,

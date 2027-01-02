@@ -281,7 +281,7 @@ def agent_tools(
     apps: List[str],
     actions: Optional[Dict[str, List[str]]] = None,
     mode: Optional[str] = None,
-    search_strategy: Any = "jev",
+    search_strategy: Any = "catalog",
     approve: Optional[Approve] = None,
 ) -> List[AgentTool]:
     """
@@ -292,9 +292,9 @@ def agent_tools(
     field's values, run an action); `direct` is one tool per action. Default: `direct` when `actions` is
     given, `search` otherwise. An app left out of `actions` has every published action.
 
-    `search_strategy` is how search picks the actions matching a query. `jev` (default): Jev, a decision model, picks
-    through viaSocket's built-in Decision Maker action; it reads the query and uses viaSocket credits, and when it does
-    not answer, keywords decide. `keywords`: by the words in common, on your own server, with no model, credits or wait;
+    `search_strategy` is how search picks the actions matching a query. `catalog` (default): viaSocket's catalog search
+    picks, and keywords fill in what it does not find; it gets the query and uses no credits. `keywords`: by the words
+    in common, on your own server, with no request or wait;
     the best action is first less often, and the model finds it among the other ids of the answer. A function
     `(query, candidates)` is your own ranking, answering action ids, best first.
 
@@ -302,11 +302,11 @@ def agent_tools(
     sentence for the model, does not. `action` is `slack/Send_Message`.
     """
     mode = ("search" if actions is None else "direct") if mode is None else mode
-    search_strategy = "jev" if search_strategy is None else search_strategy
+    search_strategy = "catalog" if search_strategy is None else search_strategy
     if mode not in ("search", "direct"):
         raise ViaSocketError('agent_tools: mode is "search" or "direct"')
-    if not callable(search_strategy) and search_strategy not in ("jev", "keywords"):
-        raise ViaSocketError('agent_tools: search_strategy is "jev", "keywords" or a function')
+    if not callable(search_strategy) and search_strategy not in ("catalog", "keywords"):
+        raise ViaSocketError('agent_tools: search_strategy is "catalog", "keywords" or a function')
     # Nothing here awaits: an async `approve` would never say yes.
     for name, given in (("approve", approve), ("search_strategy", search_strategy)):
         if inspect.iscoroutinefunction(given):

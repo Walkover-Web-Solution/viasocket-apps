@@ -1,7 +1,7 @@
 /**
  * `agentTools` in `search` mode: four tools that reach every action of the apps, so the model's context holds the
- * few actions a task needs and not all of them. Search asks Jev, a decision model, which action fits (viaSocket's
- * built-in Decision Maker action), and matches by keyword when it does not answer.
+ * few actions a task needs and not all of them. Search asks viaSocket's catalog which actions fit, and matches by
+ * keyword for what the catalog does not find.
  *
  * Nothing the model reads carries a script_id or an auth_id: both are credentials.
  */
@@ -21,7 +21,7 @@ import {
 } from './agent-tools.js'
 import type { AgentTool, AgentToolsOptions, JsonSchema, LoadedApp, SearchCandidate } from './agent-tools.js'
 import type { ViaSocket } from './client.js'
-import { ViaSocketError } from './errors.js'
+import { request } from './http.js'
 import { rankByKeyword } from './keyword.js'
 import type { CatalogAction, Flow } from './types.js'
 
@@ -30,22 +30,13 @@ const CONNECT = 'viasocket_connect_app'
 const LIST_OPTIONS = 'viasocket_list_options'
 const RUN = 'viasocket_run_action'
 
-/** The built-in action that runs Jev; its version is pinned because the input below is written for it. */
-const DECISION = { app: 'decisionmaker', action: 'Decision_Maker', version: 'v6' }
-/** Decision Maker is enabled once per user, for this id plus theirs: viaSocket limits the rate of each flow, and it stays out of the user's own flows. */
-const SEARCH_USER = 'viasocket-tools-search'
+/** Public, no token: the actions of every app matching a query, best first. It cannot be narrowed to some apps, so the most it gives is asked for. */
+const CATALOG_SEARCH = 'https://plug-service.viasocket.com/api/v1/plugins/actions/search'
+const CATALOG_LIMIT = 100
+/** Longer queries are refused. */
+const CATALOG_MAX_QUERY = 200
 /** Past this, keywords answer. */
-const DECISION_TIMEOUT_MS = 15_000
-/** Out of credits: how long searches go straight to keywords. */
-const NO_CREDITS_PAUSE_MS = 5 * 60_000
-/** The same after this many failed searches in a row, for a short while: one failure costs one search only. */
-const FAILURES = 3
-const FAILURES_PAUSE_MS = 30_000
-/** Jev takes 255 options in one question, one of them "none"; more actions are more questions of the same call. */
-const MAX_CHOICES = 254
-/** Four full questions stay inside the 64,000 tokens of one call. */
-const MAX_QUESTIONS = 4
-const NONE = 'none'
+const CATALOG_TIMEOUT_MS = 5_000
 const MAX_DESCRIPTION = 200
 const MATCHES = 3
 /** Exact ids one search call answers. */
@@ -63,108 +54,25 @@ const isObject = (value: unknown): value is Record<string, unknown> => value !==
 const byKeyword = (query: string, entries: Entry[]): Entry[] =>
   rankByKeyword(query, entries, ({ name, app, description }) => ({ name: `${name} ${app.slug}`, description })).map(({ item }) => item)
 
-interface DecisionState {
-  scriptId?: Promise<string>
-  failures: number
-  failedAt: number
-  pausedUntil: number
-}
-/** Per client: the script_id Decision Maker runs on, and whether it is left alone for now. */
-const decisions = new WeakMap<ViaSocket, Map<string, DecisionState>>()
-
-type Answers = Record<string, { answer?: unknown; confidence?: unknown } | undefined>
-
 /**
- * The actions Jev picks for the query, surest first: none when nothing fits, null when it did not answer.
- * Candidates come best keyword match first, so the last ones are those left out when there are too many.
+ * The ids of the entries the catalog finds for the query, best first. Null, so keywords decide, when it fails or finds
+ * none of them: it looks for the query's own words, so finding nothing does not mean that no action fits.
  */
-async function byDecision(viasocket: ViaSocket, searcher: string, query: string, candidates: SearchCandidate[]): Promise<string[] | null> {
-  const states = decisions.get(viasocket) ?? new Map<string, DecisionState>()
-  decisions.set(viasocket, states)
-  const state = states.get(searcher) ?? { failures: 0, failedAt: 0, pausedUntil: 0 }
-  states.set(searcher, state)
-  if (state.pausedUntil > Date.now()) return null
-
-  const startedAt = Date.now()
-  const questions: Array<[instructions: string, choices: SearchCandidate[]]> = []
-  for (let from = 0; from < candidates.length && questions.length < MAX_QUESTIONS; from += MAX_CHOICES)
-    questions.push(['Which action does what this search query asks for?', candidates.slice(from, from + MAX_CHOICES)])
-  // Several groups give several picks; one group is asked for a second task by itself.
-  if (questions.length === 1) questions.push(['If this search query asks for two different things, which action does the second thing?', questions[0][1]])
-  const input = {
-    user_message: query,
-    question_type: 'choice',
-    question_count: String(questions.length),
-    questions: Object.fromEntries(
-      questions.flatMap(([instructions, choices], index) => [
-        [`q${index + 1}_key`, `q${index + 1}`],
-        [`q${index + 1}_instructions`, instructions],
-        [
-          `q${index + 1}_criteria`,
-          { ...Object.fromEntries(choices.map(({ id, description }) => [id, description])), [NONE]: 'None of these actions does it.' }
-        ]
-      ])
-    )
-  }
-
-  let over = false
-  let used: Promise<string> | undefined
-  const run = async () => {
-    const user = viasocket.user(`${SEARCH_USER}-${searcher}`)
-    const scriptId = (state.scriptId ??= user
-      .findEnabled(DECISION.app)
-      .then(async (found) => found ?? (await user.enable(DECISION.app, 'NoAuth')).scriptId))
-    used = scriptId
-    try {
-      const id = await scriptId
-      // Keywords have answered: the run would only cost credits.
-      if (over) throw new Error('it took too long')
-      const result = await viasocket.runAction<{ answers?: Answers }>(id, DECISION.action, input, { version: DECISION.version })
-      if (typeof result?.answers?.q1?.answer !== 'string') throw new ViaSocketError('it answered without a choice', { status: null })
-      return result.answers
-    } catch (error) {
-      // The flow may be gone: the next run looks for it again.
-      if (state.scriptId === scriptId) state.scriptId = undefined
-      throw error
-    }
-  }
-  const outOfCredits = (error: unknown) => error instanceof ViaSocketError && error.status === 402
-  // Asked again at once, it would refuse again.
-  const refused = (error: unknown) => outOfCredits(error) || (error instanceof ViaSocketError && error.status === 429)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('it took too long')), DECISION_TIMEOUT_MS)))
+async function byCatalog(viasocket: ViaSocket, query: string, entries: Entry[]): Promise<string[] | null> {
+  const params = new URLSearchParams({ query: [...query].slice(0, CATALOG_MAX_QUERY).join(''), type: 'action', limit: String(CATALOG_LIMIT) })
   try {
-    const once = run().catch((error) => {
-      if (over || refused(error)) throw error
-      return run()
+    const { data } = await request<{ data?: Array<{ action_id?: string }> }>({
+      method: 'GET',
+      url: `${CATALOG_SEARCH}?${params}`,
+      fetchImpl: viasocket.transport,
+      signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS)
     })
-    const answers = await Promise.race([once, late])
-    state.failures = 0
-    const picks = questions
-      .map((_, index) => answers[`q${index + 1}`])
-      .filter((one) => typeof one?.answer === 'string' && one.answer !== NONE)
-      .map((one) => ({ id: String(one?.answer), confidence: Number(one?.confidence) || 0 }))
-    // The second task of a query stays second, however sure Jev is of it.
-    if (candidates.length > MAX_CHOICES) picks.sort((a, b) => b.confidence - a.confidence)
-    return picks.map(({ id }) => id)
+    const byActionId = new Map(entries.map((entry) => [entry.action.action_id, entry.id]))
+    const ids = (data?.data ?? []).flatMap((row) => byActionId.get(row.action_id ?? '') ?? [])
+    return ids.length ? ids : null
   } catch (error) {
-    // Kept, a setup that hangs would hold up every later search too.
-    if (state.scriptId === used) state.scriptId = undefined
-    // Searches that ran at the same time and failed together are one failure.
-    if (startedAt >= state.failedAt) {
-      state.failures += 1
-      state.failedAt = Date.now()
-    }
-    if (outOfCredits(error) || state.failures >= FAILURES) {
-      const pause = outOfCredits(error) ? NO_CREDITS_PAUSE_MS : FAILURES_PAUSE_MS
-      state.failures = 0
-      state.pausedUntil = Date.now() + pause
-      console.warn(`viaSocket: action search uses keywords only for ${pause / 1000} seconds: ${(error as Error)?.message}`)
-    }
+    console.warn(`viaSocket: the catalog search failed, so keywords decide: ${(error as Error)?.message ?? error}`)
     return null
-  } finally {
-    over = true
-    clearTimeout(timer)
   }
 }
 
@@ -356,7 +264,7 @@ export function searchTools(viasocket: ViaSocket, options: AgentToolsOptions): A
     const candidates = keyword.map(({ id, description }) => ({ id, description }))
     let ids: unknown[] | null = null
     if (typeof options.searchStrategy === 'function') ids = await byOwn(options.searchStrategy, query, candidates)
-    else if (options.searchStrategy !== 'keywords') ids = await byDecision(viasocket, options.user, query, candidates)
+    else if (options.searchStrategy !== 'keywords') ids = await byCatalog(viasocket, query, entries)
     const byId = new Map<unknown, Entry>(entries.map((entry) => [entry.id, entry]))
     const picked = (ids ?? []).map((id) => byId.get(id)).filter((entry): entry is Entry => entry !== undefined)
     const matches = [...new Set([...picked, ...keyword])].slice(0, MATCHES)
@@ -376,7 +284,7 @@ export function searchTools(viasocket: ViaSocket, options: AgentToolsOptions): A
       parameters: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'One task in plain words, with the app when known: "send a direct message on Slack". No personal data.' },
+          query: { type: 'string', description: 'One task in a few words, without its details: what to do, and the app when known: "send a direct message on Slack". No personal data.' },
           app: { ...appField, description: 'Only this app.' },
           actions: { type: 'array', items: { type: 'string' }, description: `Exact action ids to read the schemas of, instead of a query. At most ${MAX_EXACT}.` }
         }

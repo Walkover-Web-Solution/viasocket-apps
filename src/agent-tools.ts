@@ -28,10 +28,10 @@ export interface AgentToolsOptions {
   mode?: 'search' | 'direct'
   /**
    * `search` mode: how the actions matching a query are picked.
-   * - `jev` (default): Jev, a decision model, picks through viaSocket's built-in Decision Maker action. It reads the
-   *   query and uses viaSocket credits; when it does not answer, keywords decide.
-   * - `keywords`: by the words in common, on your own server: no model, credits or wait. The best action is first less
-   *   often, and the model finds it among the other ids of the answer.
+   * - `catalog` (default): viaSocket's catalog search picks, and keywords fill in what it does not find. It gets the
+   *   query; no credits.
+   * - `keywords`: by the words in common, on your own server: no request or wait. The best action is first less often,
+   *   and the model finds it among the other ids of the answer.
    * - a function: your own ranking, answering action ids, best first (others are ignored).
    */
   searchStrategy?: SearchStrategy
@@ -42,7 +42,7 @@ export interface AgentToolsOptions {
   approve?: (call: { action: string; input: Record<string, unknown> }) => boolean | string | Promise<boolean | string>
 }
 
-export type SearchStrategy = 'jev' | 'keywords' | ((query: string, candidates: SearchCandidate[]) => string[] | Promise<string[]>)
+export type SearchStrategy = 'catalog' | 'keywords' | ((query: string, candidates: SearchCandidate[]) => string[] | Promise<string[]>)
 
 export interface SearchCandidate {
   /** `slack/Send_Message`. */
@@ -334,9 +334,9 @@ export async function lookupValues(
 export async function agentTools(viasocket: ViaSocket, options: AgentToolsOptions): Promise<AgentTool[]> {
   const mode = options.mode ?? (options.actions ? 'direct' : 'search')
   if (mode !== 'direct' && mode !== 'search') throw new ViaSocketError('agentTools: mode is "search" or "direct"', { status: null })
-  const strategy = options.searchStrategy ?? 'jev'
-  if (typeof strategy !== 'function' && strategy !== 'jev' && strategy !== 'keywords')
-    throw new ViaSocketError('agentTools: searchStrategy is "jev", "keywords" or a function', { status: null })
+  const strategy = options.searchStrategy ?? 'catalog'
+  if (typeof strategy !== 'function' && strategy !== 'catalog' && strategy !== 'keywords')
+    throw new ViaSocketError('agentTools: searchStrategy is "catalog", "keywords" or a function', { status: null })
   return mode === 'search' ? searchTools(viasocket, options) : directTools(viasocket, options)
 }
 
